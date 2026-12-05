@@ -604,7 +604,7 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
                 <input
                   type="text"
                   required
-                  placeholder="Ej. EMP-001 o carlos.mendoza"
+                  placeholder="Ej. EMP-001 o juan.perez"
                   value={usuarioInput}
                   onChange={(e) => setUsuarioInput(e.target.value)}
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-[#D95A3F] focus:ring-4 focus:ring-[#D95A3F]/10 outline-none transition-all"

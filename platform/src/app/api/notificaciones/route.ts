@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     }
 
     const nueva = agregarNotificacion({
-      nomina: nomina || "EMP-001",
+      nomina: nomina || "SIN-NOMINA",
       nombre: nombre || "Empleado General",
       tipoRegistro,
       hora,

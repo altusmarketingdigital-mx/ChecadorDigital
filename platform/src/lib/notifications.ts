@@ -22,45 +22,8 @@ export interface NotificacionAsistencia {
   ubicacion?: UbicacionRegistro // Geolocalización satelital (GPS + Google Maps)
 }
 
-// Inicializamos con checadas recientes de ejemplo con fotos garantizadas y ubicación
-const notificacionesIniciales: NotificacionAsistencia[] = [
-  {
-    id: "notif-init-1",
-    nomina: "EMP-001",
-    nombre: "Carlos Mendoza",
-    tipoRegistro: "ENTRADA",
-    hora: "08:02:14 a. m.",
-    fecha: new Date().toLocaleDateString("es-MX"),
-    timestamp: Date.now() - 1000 * 60 * 15, // Hace 15 minutos
-    leido: false,
-    foto: generarAvatarBiometrico("Carlos Mendoza", "EMP-001", "m"),
-    ubicacion: {
-      lat: 19.4326,
-      lng: -99.1332,
-      precision: 12,
-      mapaUrl: "https://www.google.com/maps?q=19.4326,-99.1332",
-      direccionAprox: "Paseo de la Reforma / CDMX"
-    }
-  },
-  {
-    id: "notif-init-2",
-    nomina: "EMP-002",
-    nombre: "Lucía García",
-    tipoRegistro: "ENTRADA",
-    hora: "08:14:30 a. m.",
-    fecha: new Date().toLocaleDateString("es-MX"),
-    timestamp: Date.now() - 1000 * 60 * 5, // Hace 5 minutos
-    leido: false,
-    foto: generarAvatarBiometrico("Lucía García", "EMP-002", "f"),
-    ubicacion: {
-      lat: 19.4270,
-      lng: -99.1677,
-      precision: 8,
-      mapaUrl: "https://www.google.com/maps?q=19.4270,-99.1677",
-      direccionAprox: "Zona Corporativa Insurgentes Sur"
-    }
-  },
-]
+// Sistema restablecido: inicia sin notificaciones de prueba
+const notificacionesIniciales: NotificacionAsistencia[] = []
 
 // Usamos globalThis para persistir entre recargas del runtime de Next.js en el servidor
 const globalStore = globalThis as unknown as {

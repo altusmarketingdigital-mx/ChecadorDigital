@@ -1,8 +1,21 @@
 "use client"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Settings2, Clock, AlertTriangle, Plus, X, Users, Check, Edit2 } from "lucide-react"
 
 export default function ConfiguracionJornadasPage() {
+  const [empleadosCatalogo, setEmpleadosCatalogo] = useState<{ nomina: string; nombre: string; depto: string }[]>([])
+
+  useEffect(() => {
+    fetch("/api/empleados")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && Array.isArray(d.empleados)) {
+          setEmpleadosCatalogo(d.empleados)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
   const [jornadas, setJornadas] = useState([
     {
       id: 1,
@@ -12,7 +25,7 @@ export default function ConfiguracionJornadasPage() {
       horario: "08:00 - 17:00 (8 hrs)",
       pausa: "60 Minutos (14:00)",
       tolerancia: 10,
-      empleados: 45
+      empleados: 0
     },
     {
       id: 2,
@@ -22,7 +35,7 @@ export default function ConfiguracionJornadasPage() {
       horario: "20:00 - 04:00 (7 hrs)",
       pausa: "30 Minutos",
       tolerancia: 15,
-      empleados: 12
+      empleados: 0
     },
     {
       id: 3,
@@ -32,7 +45,7 @@ export default function ConfiguracionJornadasPage() {
       horario: "14:00 - 21:30 (7.5 hrs)",
       pausa: "30 Minutos",
       tolerancia: 10,
-      empleados: 18
+      empleados: 0
     }
   ])
 
@@ -266,18 +279,18 @@ export default function ConfiguracionJornadasPage() {
             </div>
             <p className="text-xs text-slate-500 mb-4">Lista de trabajadores con esta regla asignada en la nómina.</p>
             <div className="space-y-2 max-h-60 overflow-y-auto">
-              <div className="p-2.5 bg-slate-50 rounded-xl text-xs flex justify-between items-center">
-                <span className="font-bold text-slate-800">Carlos Mendoza</span>
-                <span className="font-mono text-slate-500">EMP-001 (Tecnología)</span>
-              </div>
-              <div className="p-2.5 bg-slate-50 rounded-xl text-xs flex justify-between items-center">
-                <span className="font-bold text-slate-800">Mariana Solís</span>
-                <span className="font-mono text-slate-500">EMP-004 (Contabilidad)</span>
-              </div>
-              <div className="p-2.5 bg-slate-50 rounded-xl text-xs flex justify-between items-center">
-                <span className="font-bold text-slate-800">Alberto Rivas</span>
-                <span className="font-mono text-slate-500">EMP-003 (RH)</span>
-              </div>
+              {empleadosCatalogo.length === 0 ? (
+                <div className="p-4 bg-slate-50 rounded-xl text-xs text-slate-400 text-center">
+                  No hay empleados registrados en esta jornada todavía.
+                </div>
+              ) : (
+                empleadosCatalogo.map((emp) => (
+                  <div key={emp.nomina} className="p-2.5 bg-slate-50 rounded-xl text-xs flex justify-between items-center">
+                    <span className="font-bold text-slate-800">{emp.nombre}</span>
+                    <span className="font-mono text-slate-500">{emp.nomina} ({emp.depto})</span>
+                  </div>
+                ))
+              )}
             </div>
             <button 
               onClick={() => setModalEmpleados(null)}

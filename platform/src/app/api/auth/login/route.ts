@@ -1,25 +1,44 @@
 import { NextResponse } from 'next/server'
+import { autenticarAdministrador } from '@/lib/admins'
 
 export async function POST(request: Request) {
   try {
     const { email, password } = await request.json()
 
-    // Validación básica de credenciales
     if (!email || !password) {
-      return NextResponse.json({ success: false, error: "Por favor ingresa correo y contraseña" }, { status: 400 })
+      return NextResponse.json({ success: false, error: "Por favor ingresa correo/usuario y contraseña" }, { status: 400 })
     }
 
-    // Respuesta con Cookie de Sesión para el Middleware
+    const admin = autenticarAdministrador(email, password)
+    if (!admin) {
+      return NextResponse.json(
+        { success: false, error: "Credenciales de administrador inválidas" },
+        { status: 401 }
+      )
+    }
+
     const response = NextResponse.json({
       success: true,
       mensaje: "Inicio de sesión exitoso",
-      usuario: { email, rol: "SUPERADMIN" }
+      usuario: {
+        id: admin.id,
+        nombre: admin.nombre,
+        email: admin.email,
+        rol: admin.rol,
+        permisos: admin.permisos,
+      }
     })
 
     // Inyectar la cookie 'app_session' que desbloquea el middleware hacia /dashboard
     response.cookies.set({
       name: 'app_session',
-      value: Buffer.from(JSON.stringify({ email, rol: 'SUPERADMIN', loggedAt: Date.now() })).toString('base64'),
+      value: Buffer.from(JSON.stringify({
+        id: admin.id,
+        nombre: admin.nombre,
+        email: admin.email,
+        rol: admin.rol,
+        loggedAt: Date.now()
+      })).toString('base64'),
       httpOnly: true,
       path: '/',
       sameSite: 'lax',

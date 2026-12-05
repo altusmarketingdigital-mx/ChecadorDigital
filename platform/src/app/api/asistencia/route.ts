@@ -1,18 +1,7 @@
 import { NextResponse } from 'next/server'
 import { agregarNotificacion } from '@/lib/notifications'
 import { enviarPushATodos } from '@/lib/pushSender'
-
-const catalogoNombres: Record<string, string> = {
-  "EMP-001": "Carlos Mendoza",
-  "EMP-002": "Lucía García",
-  "EMP-003": "Alberto Rivas",
-  "EMP-004": "Mariana Solís",
-  "EMP-005": "Fernando Torres",
-  "1": "Carlos Mendoza",
-  "2": "Lucía García",
-  "3": "Alberto Rivas",
-  "4": "Mariana Solís",
-}
+import { obtenerColaboradores } from '@/lib/colaboradores'
 
 export async function POST(request: Request) {
   try {
@@ -27,9 +16,14 @@ export async function POST(request: Request) {
     const toleranciaMinutos = 10
     let estadoValidacion = "VALIDO"
 
-    // Resolver nombre del empleado si no viene explícito
-    const nominaNormalizada = (empleadoId || "EMP-001").trim()
-    const nombreFinal = nombre || catalogoNombres[nominaNormalizada] || catalogoNombres[nominaNormalizada.replace(/^EMP-0*/, '')] || `Empleado ${nominaNormalizada}`
+    // Resolver nombre del empleado dinámicamente desde el catálogo real
+    const nominaNormalizada = (empleadoId || "SIN-NOMINA").trim()
+    const colab = obtenerColaboradores().find(
+      (c) =>
+        c.nomina.toUpperCase() === nominaNormalizada.toUpperCase() ||
+        c.nomina.replace(/[^0-9]/g, "") === nominaNormalizada.replace(/[^0-9]/g, "")
+    )
+    const nombreFinal = nombre || colab?.nombre || `Empleado ${nominaNormalizada}`
 
     // 2. Formatear datos de geolocalización satelital (si se proporcionaron)
     let ubicacionNormalizada = undefined

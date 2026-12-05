@@ -1,38 +1,46 @@
 "use client"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { FileCheck, Shield, Download, CheckCircle2, X, Plus, Check } from "lucide-react"
 
+interface AcuerdoItem {
+  id: number
+  empleado: string
+  numEmp: string
+  documento: string
+  fecha: string
+  metodo: string
+  hash: string
+}
+
 export default function AcuerdosLegalesPage() {
-  const [acuerdos, setAcuerdos] = useState([
-    {
-      id: 1,
-      empleado: "Carlos Mendoza",
-      numEmp: "EMP-001",
-      documento: "Consentimiento Biométrico v2.1",
-      fecha: "15/Mayo/2026 - 09:32 hrs",
-      metodo: "Firma Electrónica Simple",
-      hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      id: 2,
-      empleado: "Lucía García",
-      numEmp: "EMP-002",
-      documento: "Consentimiento Biométrico v2.1",
-      fecha: "16/Mayo/2026 - 11:15 hrs",
-      metodo: "Firma Electrónica Simple",
-      hash: "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4"
-    }
-  ])
+  const [acuerdos, setAcuerdos] = useState<AcuerdoItem[]>([])
+  const [empleadosDisponibles, setEmpleadosDisponibles] = useState<{ nomina: string; nombre: string; depto: string }[]>([])
 
   const [modalNuevo, setModalNuevo] = useState(false)
   const [notificacion, setNotificacion] = useState<string | null>(null)
 
   const [nuevoAcuerdo, setNuevoAcuerdo] = useState({
-    empleado: "Alberto Rivas",
-    numEmp: "EMP-003",
+    empleado: "",
+    numEmp: "",
     documento: "Consentimiento Biométrico LFT v2.2",
     metodo: "Firma Electrónica Simple"
   })
+
+  useEffect(() => {
+    fetch("/api/empleados")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && Array.isArray(d.empleados) && d.empleados.length > 0) {
+          setEmpleadosDisponibles(d.empleados)
+          setNuevoAcuerdo((prev) => ({
+            ...prev,
+            empleado: d.empleados[0].nombre,
+            numEmp: d.empleados[0].nomina,
+          }))
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   const emitirAcuerdo = (e: React.FormEvent) => {
     e.preventDefault()
@@ -127,7 +135,13 @@ ESTADO DE AUDITORÍA: VÁLIDO E INMUTABLE (SUPABASE POSTGRESQL)
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {acuerdos.map((ac) => (
+              {acuerdos.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-10 text-center text-slate-400 text-sm">
+                    No hay acuerdos de consentimiento emitidos todavía.
+                  </td>
+                </tr>
+              ) : acuerdos.map((ac) => (
                 <tr key={ac.id} className="hover:bg-slate-50/80 transition-colors">
                   <td className="p-4">
                     <div className="font-bold text-slate-900">{ac.empleado}</div>
@@ -174,18 +188,32 @@ ESTADO DE AUDITORÍA: VÁLIDO E INMUTABLE (SUPABASE POSTGRESQL)
             <form onSubmit={emitirAcuerdo} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Trabajador</label>
-                <select 
-                  value={nuevoAcuerdo.empleado}
-                  onChange={e => {
-                    const emp = e.target.value
-                    const num = emp === "Alberto Rivas" ? "EMP-003" : "EMP-004"
-                    setNuevoAcuerdo({...nuevoAcuerdo, empleado: emp, numEmp: num})
-                  }}
-                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm outline-none"
-                >
-                  <option value="Alberto Rivas">Alberto Rivas (EMP-003 - RH)</option>
-                  <option value="Mariana Solís">Mariana Solís (EMP-004 - Contabilidad)</option>
-                </select>
+                {empleadosDisponibles.length > 0 ? (
+                  <select 
+                    value={nuevoAcuerdo.empleado}
+                    onChange={e => {
+                      const emp = e.target.value
+                      const found = empleadosDisponibles.find((x) => x.nombre === emp)
+                      setNuevoAcuerdo({...nuevoAcuerdo, empleado: emp, numEmp: found?.nomina || ""})
+                    }}
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm outline-none"
+                  >
+                    {empleadosDisponibles.map((emp) => (
+                      <option key={emp.nomina} value={emp.nombre}>
+                        {emp.nombre} ({emp.nomina} - {emp.depto})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nombre del trabajador"
+                    value={nuevoAcuerdo.empleado}
+                    onChange={e => setNuevoAcuerdo({...nuevoAcuerdo, empleado: e.target.value, numEmp: nuevoAcuerdo.numEmp || "EMP-001"})}
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm outline-none"
+                  />
+                )}
               </div>
 
               <div>

@@ -22,15 +22,8 @@ interface UbicacionData {
   direccionAprox?: string
 }
 
-const CATALOGO_EMPLEADOS: EmpleadoOpcion[] = [
-  { nomina: "EMP-001", nombre: "Carlos Mendoza", puesto: "Desarrollador Senior", depto: "Tecnología" },
-  { nomina: "EMP-002", nombre: "Lucía García", puesto: "Guardia de Seguridad", depto: "Operaciones" },
-  { nomina: "EMP-003", nombre: "Alberto Rivas", puesto: "Coordinador de Finanzas", depto: "Administración" },
-  { nomina: "EMP-004", nombre: "Mariana Solís", puesto: "Generalista de RRHH", depto: "Recursos Humanos" },
-  { nomina: "EMP-005", nombre: "Fernando Torres", puesto: "Ejecutivo de Ventas", depto: "Comercial" },
-]
-
 export default function KioscoAsistenciaPage() {
+  const [catalogoEmpleados, setCatalogoEmpleados] = useState<EmpleadoOpcion[]>([])
   const [horaLocal, setHoraLocal] = useState<string>("")
   const [fechaLocal, setFechaLocal] = useState<string>("")
   const [mensaje, setMensaje] = useState<{ 
@@ -48,10 +41,23 @@ export default function KioscoAsistenciaPage() {
   const [cargando, setCargando] = useState<boolean>(false)
 
   // Selector de colaborador
-  const [empleadoSeleccionado, setEmpleadoSeleccionado] = useState<EmpleadoOpcion>(CATALOGO_EMPLEADOS[0])
-  const [modoManual, setModoManual] = useState(false)
+  const [empleadoSeleccionado, setEmpleadoSeleccionado] = useState<EmpleadoOpcion | null>(null)
+  const [modoManual, setModoManual] = useState(true)
   const [nominaManual, setNominaManual] = useState("")
   const [nombreManual, setNombreManual] = useState("")
+
+  useEffect(() => {
+    fetch("/api/empleados")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && Array.isArray(d.empleados) && d.empleados.length > 0) {
+          setCatalogoEmpleados(d.empleados)
+          setEmpleadoSeleccionado(d.empleados[0])
+          setModoManual(false)
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   // Estados de Cámara Facial
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -275,8 +281,8 @@ export default function KioscoAsistenciaPage() {
     setCargando(true)
     setMensaje(null)
 
-    const nominaFinal = modoManual ? (nominaManual || "EMP-999") : empleadoSeleccionado.nomina
-    const nombreFinal = modoManual ? (nombreManual || "Colaborador Externo") : empleadoSeleccionado.nombre
+    const nominaFinal = modoManual || !empleadoSeleccionado ? (nominaManual || "SIN-NOMINA") : empleadoSeleccionado.nomina
+    const nombreFinal = modoManual || !empleadoSeleccionado ? (nombreManual || "Colaborador") : empleadoSeleccionado.nombre
 
     // 1. Capturar fotografía automática de verificación facial garantizada
     const fotoCapturada = capturarFotografia(nombreFinal, nominaFinal)
@@ -543,9 +549,14 @@ export default function KioscoAsistenciaPage() {
         </div>
 
         {!modoManual ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-            {CATALOGO_EMPLEADOS.map((emp) => {
-              const seleccionado = empleadoSeleccionado.nomina === emp.nomina
+          catalogoEmpleados.length === 0 ? (
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-500 text-center">
+              Aún no hay empleados registrados en el directorio. Usa &quot;+ Ingresar otra nómina manual&quot; o registra empleados primero.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+              {catalogoEmpleados.map((emp) => {
+                const seleccionado = empleadoSeleccionado?.nomina === emp.nomina
               return (
                 <button
                   key={emp.nomina}
@@ -573,7 +584,8 @@ export default function KioscoAsistenciaPage() {
                 </button>
               )
             })}
-          </div>
+            </div>
+          )
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
             <div>
@@ -683,7 +695,7 @@ export default function KioscoAsistenciaPage() {
           <div className="mb-4 flex items-center justify-between">
             <h3 className="text-base font-bold text-[#142238]">Selecciona tu evento:</h3>
             <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-mono font-bold">
-              {modoManual ? (nominaManual || "EMP-???") : empleadoSeleccionado.nomina}
+              {modoManual || !empleadoSeleccionado ? (nominaManual || "EMP-???") : empleadoSeleccionado.nomina}
             </span>
           </div>
           

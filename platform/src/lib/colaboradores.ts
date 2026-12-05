@@ -16,78 +16,7 @@ export interface ColaboradorCredencial {
   estado?: string
 }
 
-export const CATALOGO_COLABORADORES_INICIAL: ColaboradorCredencial[] = [
-  {
-    nomina: "EMP-001",
-    nombre: "Carlos Mendoza",
-    usuario: "carlos.mendoza",
-    password: "1234",
-    pin: "1234",
-    puesto: "Desarrollador Senior",
-    depto: "Tecnología",
-    jornada: "Diurna (8:00 - 17:00)",
-    genero: "m",
-    huellaRegistrada: true,
-    rostroRegistrado: true,
-    estado: "Activo"
-  },
-  {
-    nomina: "EMP-002",
-    nombre: "Lucía García",
-    usuario: "lucia.garcia",
-    password: "1234",
-    pin: "1234",
-    puesto: "Guardia de Seguridad",
-    depto: "Operaciones",
-    jornada: "Nocturna (20:00 - 04:00)",
-    genero: "f",
-    huellaRegistrada: true,
-    rostroRegistrado: true,
-    estado: "Activo"
-  },
-  {
-    nomina: "EMP-003",
-    nombre: "Alberto Rivas",
-    usuario: "alberto.rivas",
-    password: "1234",
-    pin: "1234",
-    puesto: "Coordinador de Finanzas",
-    depto: "Administración",
-    jornada: "Diurna (8:00 - 17:00)",
-    genero: "m",
-    huellaRegistrada: true,
-    rostroRegistrado: true,
-    estado: "Activo"
-  },
-  {
-    nomina: "EMP-004",
-    nombre: "Mariana Solís",
-    usuario: "mariana.solis",
-    password: "1234",
-    pin: "1234",
-    puesto: "Generalista de RRHH",
-    depto: "Recursos Humanos",
-    jornada: "Diurna (8:00 - 17:00)",
-    genero: "f",
-    huellaRegistrada: true,
-    rostroRegistrado: true,
-    estado: "Activo"
-  },
-  {
-    nomina: "EMP-005",
-    nombre: "Fernando Torres",
-    usuario: "fernando.torres",
-    password: "1234",
-    pin: "1234",
-    puesto: "Ejecutivo de Ventas",
-    depto: "Comercial",
-    jornada: "Mixta (14:00 - 21:30)",
-    genero: "m",
-    huellaRegistrada: true,
-    rostroRegistrado: true,
-    estado: "Activo"
-  },
-]
+export const CATALOGO_COLABORADORES_INICIAL: ColaboradorCredencial[] = []
 
 export const CATALOGO_COLABORADORES = CATALOGO_COLABORADORES_INICIAL
 
@@ -97,12 +26,12 @@ const globalStore = globalThis as unknown as {
 }
 
 if (!globalStore.__altus_colaboradores__) {
-  globalStore.__altus_colaboradores__ = [...CATALOGO_COLABORADORES_INICIAL]
+  globalStore.__altus_colaboradores__ = []
 }
 
 export function obtenerColaboradores(): ColaboradorCredencial[] {
-  if (!globalStore.__altus_colaboradores__ || globalStore.__altus_colaboradores__.length === 0) {
-    globalStore.__altus_colaboradores__ = [...CATALOGO_COLABORADORES_INICIAL]
+  if (!globalStore.__altus_colaboradores__) {
+    globalStore.__altus_colaboradores__ = []
   }
   return globalStore.__altus_colaboradores__
 }
@@ -174,23 +103,6 @@ export function autenticarColaborador(usuarioONomina: string, passwordOPin: stri
   })
 
   if (encontrado) return encontrado
-
-  // 2. Soporte para nómina de prueba o acceso con contraseña universal
-  if (query.length >= 2 && (pass === "1234" || pass === "0000" || pass === "admin")) {
-    const nominaFormateada = query.startsWith("emp-") ? query.toUpperCase() : `EMP-${query.toUpperCase()}`
-    return {
-      nomina: nominaFormateada,
-      nombre: `Colaborador ${nominaFormateada}`,
-      usuario: query,
-      password: pass,
-      pin: pass,
-      puesto: "Colaborador Operativo",
-      depto: "Operaciones Generales",
-      genero: "m",
-      huellaRegistrada: true,
-      rostroRegistrado: true,
-    }
-  }
 
   return null
 }

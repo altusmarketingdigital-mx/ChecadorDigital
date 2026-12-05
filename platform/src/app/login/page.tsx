@@ -6,8 +6,8 @@ import { AltusLogo } from "@/components/AltusLogo"
 
 export default function LoginPage() {
   const router = useRouter()
-  const [email, setEmail] = useState("admin@checadordigital.mx")
-  const [password, setPassword] = useState("Admin2026!*")
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState("")
 
@@ -32,7 +32,8 @@ export default function LoginPage() {
         setCargando(false)
       }
     } catch {
-      window.location.href = "/dashboard"
+      setError("No se pudo conectar con el servidor de autenticación")
+      setCargando(false)
     }
   }
 
@@ -75,12 +76,12 @@ export default function LoginPage() {
                 <Mail className="h-5 w-5" />
               </div>
               <input 
-                type="email" 
+                type="text" 
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="block w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#D95A3F] focus:border-transparent outline-none text-sm transition-all bg-slate-50 focus:bg-white" 
-                placeholder="usuario@empresa.com"
+                placeholder="usuario@altus.mx"
               />
             </div>
           </div>

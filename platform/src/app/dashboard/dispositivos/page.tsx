@@ -3,29 +3,19 @@ import { useState, useRef } from "react"
 import Link from "next/link"
 import { Cpu, Plus, Wifi, WifiOff, Upload, CheckCircle2, AlertTriangle, X, RefreshCw, ArrowRight } from "lucide-react"
 
+interface DispositivoItem {
+  id: number
+  nombre: string
+  modelo: string
+  serie: string
+  sucursal: string
+  sincronizacion: string
+  protocolo: string
+  estado: string
+}
+
 export default function DispositivosPage() {
-  const [dispositivos, setDispositivos] = useState([
-    {
-      id: 1,
-      nombre: "Lector Huella - Entrada Principal",
-      modelo: "ZKTeco SilkBio-101",
-      serie: "ZK-9948210",
-      sucursal: "Matriz CDMX",
-      sincronizacion: "Hace 2 minutos",
-      protocolo: "Push (ADMS)",
-      estado: "ONLINE"
-    },
-    {
-      id: 2,
-      nombre: "Lector Huella - Almacén",
-      modelo: "ZKTeco K40",
-      serie: "ZK-1124509",
-      sucursal: "Bodega Norte",
-      sincronizacion: "Ayer a las 18:30 hrs",
-      protocolo: "Push (ADMS)",
-      estado: "OFFLINE"
-    }
-  ])
+  const [dispositivos, setDispositivos] = useState<DispositivoItem[]>([])
 
   const [modalNuevo, setModalNuevo] = useState(false)
   const [notificacion, setNotificacion] = useState<string | null>(null)

@@ -6,21 +6,58 @@ import {
   Cpu, ShieldAlert, Calendar, Building, Filter, CheckCircle2 
 } from "lucide-react"
 
+interface RegistroReciente {
+  id: string
+  emp: string
+  num: string
+  depto: string
+  evento: string
+  hora: string
+  metodo: string
+  estado: string
+}
+
 export default function DashboardPage() {
   const [sucursal, setSucursal] = useState("Todas")
   const [departamento, setDepartamento] = useState("Todos")
   const [fechaHoy, setFechaHoy] = useState<string>("")
+  const [totalEmpleados, setTotalEmpleados] = useState<number>(0)
+  const [ultimosRegistros, setUltimosRegistros] = useState<RegistroReciente[]>([])
 
   useEffect(() => {
     setFechaHoy(new Date().toLocaleDateString('es-MX'))
+
+    fetch("/api/empleados")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && Array.isArray(d.empleados)) {
+          setTotalEmpleados(d.empleados.length)
+        }
+      })
+      .catch(() => {})
+
+    fetch("/api/notificaciones")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && Array.isArray(d.notificaciones)) {
+          const mapeados: RegistroReciente[] = d.notificaciones.slice(0, 10).map((n: any) => ({
+            id: n.id,
+            emp: n.nombre,
+            num: n.nomina,
+            depto: "General",
+            evento: n.tipoRegistro,
+            hora: n.hora,
+            metodo: n.ubicacion ? "Kiosco Web + GPS" : "Kiosco / Biométrico",
+            estado: "Registrado"
+          }))
+          setUltimosRegistros(mapeados)
+        }
+      })
+      .catch(() => {})
   }, [])
 
-  const ultimosRegistros = [
-    { id: 1, emp: "Carlos Mendoza", num: "EMP-001", depto: "Tecnología", evento: "ENTRADA", hora: "08:52 hrs", metodo: "Huella Digital", estado: "A Tiempo" },
-    { id: 2, emp: "Lucía García", num: "EMP-002", depto: "Operaciones", evento: "ENTRADA", hora: "09:08 hrs", metodo: "Lector ZKTeco", estado: "Tolerancia (10m)" },
-    { id: 3, emp: "Alberto Rivas", num: "EMP-003", depto: "RH", evento: "SALIDA", hora: "14:02 hrs", metodo: "Kiosco Web", estado: "Pausa Comida" },
-    { id: 4, emp: "Mariana Solís", num: "EMP-004", depto: "Contabilidad", evento: "ENTRADA", hora: "08:45 hrs", metodo: "Huella Digital", estado: "A Tiempo" },
-  ]
+  const presentesHoy = new Set(ultimosRegistros.filter((r) => r.evento === "ENTRADA").map((r) => r.num)).size
+  const porcentajePresentes = totalEmpleados > 0 ? Math.round((presentesHoy / totalEmpleados) * 100) : 0
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -82,7 +119,7 @@ export default function DashboardPage() {
             </div>
             <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#D95A3F] transition-colors" />
           </div>
-          <div className="text-3xl font-extrabold text-[#142238]">124</div>
+          <div className="text-3xl font-extrabold text-[#142238]">{totalEmpleados}</div>
           <div className="text-xs font-semibold text-slate-500 mt-1">Empleados Activos</div>
           <div className="text-[11px] text-blue-600 mt-2 font-medium">Ver Directorio de Personal →</div>
         </Link>
@@ -98,8 +135,8 @@ export default function DashboardPage() {
             </div>
             <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition-colors" />
           </div>
-          <div className="text-3xl font-extrabold text-emerald-600">118</div>
-          <div className="text-xs font-semibold text-slate-500 mt-1">Presentes Hoy (95.1%)</div>
+          <div className="text-3xl font-extrabold text-emerald-600">{presentesHoy}</div>
+          <div className="text-xs font-semibold text-slate-500 mt-1">Presentes Hoy ({porcentajePresentes}%)</div>
           <div className="text-[11px] text-emerald-700 mt-2 font-medium">Ir al Kiosco de Asistencia →</div>
         </Link>
 
@@ -114,7 +151,7 @@ export default function DashboardPage() {
             </div>
             <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#D95A3F] transition-colors" />
           </div>
-          <div className="text-3xl font-extrabold text-[#D95A3F]">6</div>
+          <div className="text-3xl font-extrabold text-[#D95A3F]">0</div>
           <div className="text-xs font-semibold text-slate-500 mt-1">Retardos / Incidencias LFT</div>
           <div className="text-[11px] text-[#D95A3F] mt-2 font-medium">Revisar y Autorizar →</div>
         </Link>
@@ -130,7 +167,7 @@ export default function DashboardPage() {
             </div>
             <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 transition-colors" />
           </div>
-          <div className="text-3xl font-extrabold text-[#142238]">2 / 2</div>
+          <div className="text-3xl font-extrabold text-[#142238]">0 / 0</div>
           <div className="text-xs font-semibold text-slate-500 mt-1">Lectores Sincronizados</div>
           <div className="text-[11px] text-indigo-700 mt-2 font-medium">Monitorear Conexión →</div>
         </Link>
@@ -187,7 +224,13 @@ export default function DashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {ultimosRegistros.map((reg) => (
+              {ultimosRegistros.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-10 text-center text-slate-400 text-sm">
+                    Sin checadas registradas todavía. Registra empleados en el directorio para comenzar a recibir asistencias.
+                  </td>
+                </tr>
+              ) : ultimosRegistros.map((reg) => (
                 <tr key={reg.id} className="hover:bg-slate-50/80 transition-colors">
                   <td className="p-4">
                     <div className="font-bold text-slate-900">{reg.emp}</div>

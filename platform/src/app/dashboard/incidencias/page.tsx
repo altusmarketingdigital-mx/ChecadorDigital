@@ -2,31 +2,20 @@
 import { useState } from "react"
 import { AlertCircle, CheckCircle2, XCircle, Clock, FileText, Filter, Plus } from "lucide-react"
 
+interface IncidenciaItem {
+  id: number
+  empleado: string
+  numEmp: string
+  depto: string
+  fecha: string
+  tipo: string
+  motivo: string
+  estado: string
+  resolucion: string | null
+}
+
 export default function IncidenciasPage() {
-  const [incidencias, setIncidencias] = useState([
-    {
-      id: 1,
-      empleado: "Carlos Mendoza",
-      numEmp: "EMP-001",
-      depto: "Tecnología",
-      fecha: "09/Oct/2026",
-      tipo: "Omisión de Salida",
-      motivo: "El lector de huella no emitía sonido al salir a las 17:05 hrs.",
-      estado: "PENDIENTE",
-      resolucion: null as string | null
-    },
-    {
-      id: 2,
-      empleado: "Lucía García",
-      numEmp: "EMP-002",
-      depto: "Operaciones",
-      fecha: "08/Oct/2026",
-      tipo: "Permiso Médico (IMSS)",
-      motivo: "justificante_imss.pdf",
-      estado: "APROBADA",
-      resolucion: "Aprobado por RH (María S.)"
-    }
-  ])
+  const [incidencias, setIncidencias] = useState<IncidenciaItem[]>([])
 
   const resolverIncidencia = (id: number, nuevoEstado: "APROBADA" | "RECHAZADA") => {
     setIncidencias(prev => prev.map(inc => {
@@ -80,7 +69,13 @@ export default function IncidenciasPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {incidencias.map((inc) => (
+              {incidencias.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-10 text-center text-slate-400 text-sm">
+                    No hay incidencias ni aclaraciones registradas todavía.
+                  </td>
+                </tr>
+              ) : incidencias.map((inc) => (
                 <tr key={inc.id} className="hover:bg-slate-50/80 transition-colors">
                   <td className="p-4">
                     <div className="font-semibold text-slate-900">{inc.empleado}</div>

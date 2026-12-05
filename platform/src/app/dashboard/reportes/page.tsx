@@ -23,7 +23,16 @@ export default function ReportesLaboralesPage() {
   }
 
   // Generador de Paquete STPS
-  const descargarPaqueteSTPS = () => {
+  const descargarPaqueteSTPS = async () => {
+    let totalEmpleados = 0
+    try {
+      const res = await fetch("/api/empleados")
+      const data = await res.json()
+      if (data.success && Array.isArray(data.empleados)) {
+        totalEmpleados = data.empleados.length
+      }
+    } catch {}
+
     const contenido = `====================================================================
 EXPEDIENTE DE INSPECCIÓN LABORAL (STPS)
 EMPRESA: Altus Marketing Digital S.A. de C.V.
@@ -39,7 +48,7 @@ NORMA APLICABLE: Ley Federal del Trabajo / Reforma Mayo 2026
 - Certificado_Integridad_Hash.txt
 
 2. RESUMEN DE CUMPLIMIENTO:
-- Total Empleados Registrados: 124
+- Total Empleados Registrados: ${totalEmpleados}
 - Tolerancia Aplicada: 10 minutos
 - Metadatos de Hardware: Conexión segura TLS 1.3 / Supabase PostgreSQL
 
@@ -50,12 +59,18 @@ SHA-256: 7d1a55f892b11e2f3d9a044b3602181512f4581f4a9b341f23a6519191d84812
   }
 
   // Generador de Prenómina CSV/Excel
-  const descargarReporteMensual = () => {
-    const csvContenido = `No_Empleado,Nombre_Completo,Departamento,Dias_Laborados,Retardos,Faltas_Justificadas,Horas_Extra
-EMP-001,Carlos Mendoza,Tecnología,20,1,0,0
-EMP-002,Lucía García,Operaciones,22,0,1,2
-EMP-003,Alberto Rivas,Recursos Humanos,20,0,0,0
-EMP-004,Mariana Solís,Contabilidad,21,2,0,0`
+  const descargarReporteMensual = async () => {
+    let filas = ""
+    try {
+      const res = await fetch("/api/empleados")
+      const data = await res.json()
+      if (data.success && Array.isArray(data.empleados) && data.empleados.length > 0) {
+        filas = data.empleados
+          .map((e: { nomina: string; nombre: string; depto: string }) => `${e.nomina},${e.nombre},${e.depto},0,0,0,0`)
+          .join("\n")
+      }
+    } catch {}
+    const csvContenido = `No_Empleado,Nombre_Completo,Departamento,Dias_Laborados,Retardos,Faltas_Justificadas,Horas_Extra\n${filas}`
     descargarArchivo("Reporte_Mensual_Prenomina.csv", csvContenido, "text/csv;charset=utf-8")
   }
 

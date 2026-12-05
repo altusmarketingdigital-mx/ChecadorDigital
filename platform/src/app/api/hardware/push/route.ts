@@ -1,14 +1,7 @@
 import { NextResponse } from 'next/server'
 import { agregarNotificacion } from '@/lib/notifications'
 import { enviarPushATodos } from '@/lib/pushSender'
-
-const nombresHardware: Record<string, string> = {
-  "1": "Carlos Mendoza",
-  "2": "Lucía García",
-  "3": "Alberto Rivas",
-  "4": "Mariana Solís",
-  "105": "Fernando Torres"
-}
+import { obtenerColaboradores } from '@/lib/colaboradores'
 
 // Simulación de nuestro adaptador para checadores de huella (Ej. Protocolo Push / ADMS)
 export async function POST(request: Request) {
@@ -45,7 +38,12 @@ export async function POST(request: Request) {
       const tipoEvento = tipoEventoFisico === '1' ? 'ENTRADA' : 'SALIDA'
 
       // Generar notificación para el administrador
-      const nombreEmp = nombresHardware[empIdTrim] || `Colaborador #${empIdTrim}`
+      const colab = obtenerColaboradores().find(
+        (c) =>
+          c.nomina.toUpperCase() === `EMP-${empIdTrim.padStart(3, '0')}` ||
+          c.nomina.replace(/[^0-9]/g, "") === empIdTrim.replace(/[^0-9]/g, "")
+      )
+      const nombreEmp = colab?.nombre || `Colaborador #${empIdTrim}`
       const horaStr = fechaLector.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })
       const nominaStr = `EMP-${empIdTrim.padStart(3, '0')}`
 

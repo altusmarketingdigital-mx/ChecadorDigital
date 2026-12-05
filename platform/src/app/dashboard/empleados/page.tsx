@@ -16,13 +16,7 @@ interface EmpleadoItem {
 }
 
 export default function EmpleadosPage() {
-  const [empleados, setEmpleados] = useState<EmpleadoItem[]>([
-    { id: "EMP-001", nombre: "Carlos Mendoza", puesto: "Desarrollador Senior", depto: "Tecnología", jornada: "Diurna (8:00 - 17:00)", estado: "Activo", password: "1234" },
-    { id: "EMP-002", nombre: "Lucía García", puesto: "Guardia de Seguridad", depto: "Operaciones", jornada: "Nocturna (20:00 - 04:00)", estado: "Activo", password: "1234" },
-    { id: "EMP-003", nombre: "Alberto Rivas", puesto: "Coordinador de Finanzas", depto: "Administración", jornada: "Diurna (8:00 - 17:00)", estado: "Activo", password: "1234" },
-    { id: "EMP-004", nombre: "Mariana Solís", puesto: "Generalista de RRHH", depto: "Recursos Humanos", jornada: "Diurna (8:00 - 17:00)", estado: "Activo", password: "1234" },
-    { id: "EMP-005", nombre: "Fernando Torres", puesto: "Ejecutivo de Ventas", depto: "Comercial", jornada: "Mixta (14:00 - 21:30)", estado: "Activo", password: "1234" },
-  ])
+  const [empleados, setEmpleados] = useState<EmpleadoItem[]>([])
 
   const [mostrarModal, setMostrarModal] = useState(false)
   const [mostrarPasswordModal, setMostrarPasswordModal] = useState(false)

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { agregarNotificacion } from '@/lib/notifications'
+import { obtenerColaboradores } from '@/lib/colaboradores'
 
 interface EventoChecadorInput {
   numeroEmpleado: string
@@ -100,25 +101,18 @@ export async function POST(request: Request) {
     let totalValidos = 0
     let totalDuplicados = 0
 
-    // Catálogo simulado para asociar nombre según PIN
-    const nombresEmpleados: Record<string, string> = {
-      "001": "Carlos Mendoza",
-      "002": "Lucía García",
-      "003": "Alberto Rivas",
-      "004": "Mariana Solís",
-      "005": "Fernando Torres",
-      "1": "Carlos Mendoza",
-      "2": "Lucía García",
-      "3": "Alberto Rivas",
-      "4": "Mariana Solís"
-    }
-
+    const colaboradores = obtenerColaboradores()
     const fechaRecepcion = new Date()
 
     for (const ev of lineasAProcesar) {
       const claveUnica = `${ev.numeroEmpleado}_${ev.fechaHora}_${ev.tipoEvento}`
       const numNormalizado = ev.numeroEmpleado.padStart(3, '0')
-      const nombreAsignado = ev.nombreEmpleado || nombresEmpleados[ev.numeroEmpleado] || nombresEmpleados[numNormalizado] || `Empleado #${numNormalizado}`
+      const colab = colaboradores.find(
+        (c) =>
+          c.nomina.toUpperCase() === `EMP-${numNormalizado}` ||
+          c.nomina.replace(/[^0-9]/g, "") === ev.numeroEmpleado.replace(/[^0-9]/g, "")
+      )
+      const nombreAsignado = ev.nombreEmpleado || colab?.nombre || `Empleado #${numNormalizado}`
 
       if (mapaUnicidad.has(claveUnica)) {
         totalDuplicados++
