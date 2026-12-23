@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS public.altus_colaboradores (
   jornada TEXT NOT NULL DEFAULT 'Diurna (8:00 - 17:00)',
   genero TEXT NOT NULL DEFAULT 'm',
   huella_registrada BOOLEAN NOT NULL DEFAULT true,
+  huella_id TEXT,
   rostro_registrado BOOLEAN NOT NULL DEFAULT true,
   estado TEXT NOT NULL DEFAULT 'Activo',
   creado_en TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())

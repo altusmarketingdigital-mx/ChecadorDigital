@@ -30,6 +30,7 @@ export default function EmpleadosPage() {
   const [progresoHuella, setProgresoHuella] = useState(0)
   const [huellaCapturada, setHuellaCapturada] = useState(false)
   const [huellaMetodo, setHuellaMetodo] = useState<string | null>(null)
+  const [huellaIdCapturada, setHuellaIdCapturada] = useState<string | null>(null)
 
   // Formulario de Nuevo Empleado
   const [nuevo, setNuevo] = useState({
@@ -80,6 +81,7 @@ export default function EmpleadosPage() {
     setProgresoHuella(0)
     setHuellaCapturada(false)
     setHuellaMetodo(null)
+    setHuellaIdCapturada(null)
     setMostrarModal(true)
   }
 
@@ -129,6 +131,7 @@ export default function EmpleadosPage() {
           setProgresoHuella(100)
           setEscaneandoHuella(false)
           setHuellaCapturada(true)
+          setHuellaIdCapturada(cred.id)
           setHuellaMetodo(`Sensor Biométrico (${cred.id.slice(0, 10)}...)`)
           return
         }
@@ -147,7 +150,9 @@ export default function EmpleadosPage() {
         setEscaneandoHuella(false)
         setHuellaCapturada(true)
         const token = Math.random().toString(36).substring(2, 8).toUpperCase()
-        setHuellaMetodo(`Plantilla Digital FP-${token}`)
+        const fpId = `FP-${token}`
+        setHuellaIdCapturada(fpId)
+        setHuellaMetodo(`Plantilla Digital ${fpId}`)
         if (typeof navigator !== "undefined" && "vibrate" in navigator) {
           navigator.vibrate(180)
         }
@@ -193,6 +198,7 @@ export default function EmpleadosPage() {
           password: passwordFinal,
           pin: passwordFinal,
           huellaRegistrada: huellaCapturada,
+          huellaId: huellaIdCapturada || undefined,
         }),
       })
     } catch (err) {

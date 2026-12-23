@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { agregarNotificacion } from '@/lib/notifications'
+import { agregarNotificacion, obtenerNotificaciones } from '@/lib/notifications'
 import { enviarPushATodos } from '@/lib/pushSender'
 import { obtenerColaboradores } from '@/lib/colaboradores'
 
@@ -26,6 +26,29 @@ export async function POST(request: Request) {
     )
     const nombreFinal = nombre || colab?.nombre || `Empleado ${nominaNormalizada}`
 
+    const horaFormateada = fechaHoraEvento.toLocaleTimeString('es-MX', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true
+    })
+    const fechaFormateada = fechaHoraEvento.toLocaleDateString('es-MX')
+
+    // Calcular número de checada del día: Checada 1 = ENTRADA, Checada 2 = SALIDA
+    const historial = await obtenerNotificaciones()
+    const checadasHoy = historial.filter(
+      (n) =>
+        n.nomina.toUpperCase() === nominaNormalizada.toUpperCase() &&
+        n.fecha === fechaFormateada
+    )
+    const numeroChecada = checadasHoy.length + 1
+    const tipoEventoResuelto =
+      !tipoEvento || tipoEvento === "AUTO"
+        ? numeroChecada % 2 === 1
+          ? "ENTRADA"
+          : "SALIDA"
+        : tipoEvento
+
     // 2. Formatear datos de geolocalización satelital (si se proporcionaron)
     let ubicacionNormalizada = undefined
     if (ubicacion && typeof ubicacion.lat === "number" && typeof ubicacion.lng === "number") {
@@ -39,20 +62,10 @@ export async function POST(request: Request) {
       }
     }
 
-    // 3. Notificación en tiempo real para el Administrador del Sistema
-    // Incluye nómina, nombre, tipo de registro, hora, fotografía capturada y enlace satelital de GPS
-    const horaFormateada = fechaHoraEvento.toLocaleTimeString('es-MX', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true
-    })
-    const fechaFormateada = fechaHoraEvento.toLocaleDateString('es-MX')
-
     const notificacionCreada = await agregarNotificacion({
       nomina: nominaNormalizada,
       nombre: nombreFinal,
-      tipoRegistro: tipoEvento,
+      tipoRegistro: tipoEventoResuelto,
       hora: horaFormateada,
       fecha: fechaFormateada,
       foto: typeof foto === "string" && foto.length > 10 ? foto : undefined,
@@ -60,7 +73,7 @@ export async function POST(request: Request) {
     })
 
     // 4. Despacho Web Push a través de Apple APNs y Google FCM (Llega con App CERRADA)
-    let pushBody = `${nombreFinal} | Nómina: ${nominaNormalizada}\n${tipoEvento} a las ${horaFormateada}`
+    let pushBody = `${nombreFinal} | Nómina: ${nominaNormalizada}\nChecada #${numeroChecada} (${tipoEventoResuelto}) a las ${horaFormateada}`
     if (ubicacionNormalizada) {
       pushBody += `\n📍 Ubicación: Lat ${ubicacionNormalizada.lat.toFixed(4)}, Lng ${ubicacionNormalizada.lng.toFixed(4)}`
     }
@@ -69,11 +82,11 @@ export async function POST(request: Request) {
     }
 
     enviarPushATodos({
-      title: `🔔 Checada: ${tipoEvento} - ${nominaNormalizada}`,
+      title: `🔔 Checada #${numeroChecada}: ${tipoEventoResuelto} - ${nominaNormalizada}`,
       body: pushBody,
       nomina: nominaNormalizada,
       nombre: nombreFinal,
-      tipoRegistro: tipoEvento,
+      tipoRegistro: tipoEventoResuelto,
       hora: horaFormateada,
       foto: typeof foto === "string" && foto.startsWith("http") ? foto : undefined,
       mapaUrl: ubicacionNormalizada?.mapaUrl || "/dashboard",
@@ -86,7 +99,15 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ 
       success: true, 
-      mensaje: `Registro de ${tipoEvento} guardado exitosamente con fotografía y geolocalización.`,
+      mensaje: `Checada #${numeroChecada} (${tipoEventoResuelto}) guardada exitosamente.`,
+      tipoEvento: tipoEventoResuelto,
+      numeroChecada,
+      empleado: {
+        nomina: nominaNormalizada,
+        nombre: nombreFinal,
+        puesto: colab?.puesto || "Colaborador",
+        depto: colab?.depto || "General",
+      },
       horaOficial: fechaHoraEvento,
       toleranciaAplicada: toleranciaMinutos,
       notificacion: notificacionCreada

@@ -69,10 +69,14 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
 
   // 7. Registro de Evento y Comprobante
   const [cargandoRegistro, setCargandoRegistro] = useState(false)
+  const [cargandoHuellaDirecta, setCargandoHuellaDirecta] = useState(false)
   const [comprobante, setComprobante] = useState<{
     folio: string
     nomina: string
     nombre: string
+    puesto?: string
+    depto?: string
+    numeroChecada?: number
     tipo: string
     hora: string
     fecha: string
@@ -244,7 +248,187 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
     return avatar
   }
 
-  // Simulación / Verificación de Huella Dactilar Biométrica
+  // Captura silenciosa de fotografía en segundo plano (sin mostrar vista previa de cámara)
+  const capturarFotoSilenciosa = async (nombre: string, nomina: string): Promise<string> => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 360 } },
+          audio: false,
+        })
+        const videoEl = document.createElement("video")
+        videoEl.srcObject = stream
+        videoEl.muted = true
+        videoEl.playsInline = true
+        await videoEl.play()
+        await new Promise((r) => setTimeout(r, 250))
+
+        const ancho = videoEl.videoWidth || 480
+        const alto = videoEl.videoHeight || 360
+        const canvas = document.createElement("canvas")
+        canvas.width = ancho
+        canvas.height = alto
+        const ctx = canvas.getContext("2d")
+        let fotoBase64 = ""
+        if (ctx && videoEl.videoWidth > 0) {
+          ctx.translate(ancho, 0)
+          ctx.scale(-1, 1)
+          ctx.drawImage(videoEl, 0, 0, ancho, alto)
+          fotoBase64 = canvas.toDataURL("image/jpeg", 0.8)
+        }
+        stream.getTracks().forEach((t) => t.stop())
+        if (fotoBase64) return fotoBase64
+      }
+    } catch {
+      // Si el dispositivo no permite cámara o no tiene cámara, usar respaldo biométrico
+    }
+    return generarAvatarBiometrico(nombre, nomina)
+  }
+
+  // Captura silenciosa de ubicación GPS
+  const obtenerUbicacionSilenciosa = (): Promise<UbicacionData> => {
+    if (ubicacion) return Promise.resolve(ubicacion)
+    return new Promise((resolve) => {
+      if (typeof navigator !== "undefined" && "geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = pos.coords.latitude
+            const lng = pos.coords.longitude
+            resolve({
+              lat,
+              lng,
+              precision: Math.round(pos.coords.accuracy || 15),
+              mapaUrl: `https://www.google.com/maps?q=${lat},${lng}`,
+              direccionAprox: `Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}`,
+            })
+          },
+          () => {
+            resolve({
+              lat: 19.4326,
+              lng: -99.1332,
+              precision: 50,
+              mapaUrl: "https://www.google.com/maps?q=19.4326,-99.1332",
+              direccionAprox: "Ubicación no autorizada por navegador",
+            })
+          },
+          { enableHighAccuracy: true, timeout: 4000, maximumAge: 60000 }
+        )
+      } else {
+        resolve({
+          lat: 19.4326,
+          lng: -99.1332,
+          precision: 50,
+          mapaUrl: "https://www.google.com/maps?q=19.4326,-99.1332",
+          direccionAprox: "GPS no disponible",
+        })
+      }
+    })
+  }
+
+  // Checada directa por lectura de huella (identifica empleado, toma foto/GPS silencioso y valida Checada 1=ENTRADA / 2=SALIDA)
+  const checarDirectoPorHuella = async () => {
+    setErrorLogin(null)
+    setCargandoHuellaDirecta(true)
+
+    try {
+      if (
+        typeof window === "undefined" ||
+        !window.isSecureContext ||
+        !("PublicKeyCredential" in window) ||
+        !navigator.credentials?.get
+      ) {
+        setErrorLogin("Tu navegador o conexión actual no soporta lectura biométrica directa. Ingresa con tu nómina y PIN.")
+        setCargandoHuellaDirecta(false)
+        return
+      }
+
+      const challenge = new Uint8Array(32)
+      window.crypto.getRandomValues(challenge)
+
+      const cred = await navigator.credentials.get({
+        publicKey: {
+          challenge,
+          userVerification: "required",
+          timeout: 25000,
+        },
+      })
+
+      if (!cred) {
+        setErrorLogin("No se detectó ninguna huella válida.")
+        setCargandoHuellaDirecta(false)
+        return
+      }
+
+      // 1. Identificar al empleado que corresponde a esa huella
+      const authRes = await fetch("/api/colaborador/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ huellaId: cred.id }),
+      })
+      const authData = await authRes.json()
+
+      if (!authRes.ok || !authData.success || !authData.colaborador) {
+        setErrorLogin(authData.error || "Huella no registrada en el sistema.")
+        setCargandoHuellaDirecta(false)
+        return
+      }
+
+      const emp = authData.colaborador as ColaboradorSesion
+
+      // 2. Capturar fotografía y ubicación GPS silenciosamente en paralelo
+      const [fotoSilenciosa, ubicacionSilenciosa] = await Promise.all([
+        capturarFotoSilenciosa(emp.nombre, emp.nomina),
+        obtenerUbicacionSilenciosa(),
+      ])
+
+      // 3. Registrar asistencia con validación automática (Checada 1 = ENTRADA, Checada 2 = SALIDA)
+      const regRes = await fetch("/api/asistencia", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          empleadoId: emp.nomina,
+          nombre: emp.nombre,
+          tipoEvento: "AUTO",
+          foto: fotoSilenciosa,
+          ubicacion: ubicacionSilenciosa,
+        }),
+      })
+      const regData = await regRes.json()
+
+      const horaOficial = regData.horaOficial
+        ? new Date(regData.horaOficial).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })
+        : new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })
+
+      const fechaOficial = new Date().toLocaleDateString("es-MX", {
+        weekday: "short",
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
+
+      setComprobante({
+        folio: `FOL-${Date.now().toString().slice(-6)}-${emp.nomina}`,
+        nomina: emp.nomina,
+        nombre: emp.nombre,
+        puesto: emp.puesto,
+        depto: emp.depto,
+        numeroChecada: regData.numeroChecada || 1,
+        tipo: regData.tipoEvento || "ENTRADA",
+        hora: horaOficial,
+        fecha: fechaOficial,
+        metodo: "HUELLA",
+        foto: fotoSilenciosa,
+        ubicacion: ubicacionSilenciosa,
+      })
+      setSegundosAutoCierre(12)
+    } catch {
+      setErrorLogin("No se pudo leer la huella o no hay huellas enroladas en este dispositivo.")
+    } finally {
+      setCargandoHuellaDirecta(false)
+    }
+  }
+
+  // Simulación / Verificación de Huella Dactilar Biométrica (cuando ya inició sesión con nómina/PIN)
   const iniciarEscaneoHuella = async () => {
     setHuellaError(null)
     setEscaneandoHuella(true)
@@ -331,27 +515,21 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
     }
   }
 
-  // Registro de Asistencia Oficial (Entrada, Salida, etc.)
-  const registrarAsistencia = async (tipoEvento: "ENTRADA" | "SALIDA" | "INICIO_PAUSA" | "FIN_PAUSA") => {
+    // Registro de Asistencia Oficial (Entrada, Salida, o AUTO: Checada 1=ENTRADA, Checada 2=SALIDA)
+  const registrarAsistencia = async (tipoEvento: "ENTRADA" | "SALIDA" | "INICIO_PAUSA" | "FIN_PAUSA" | "AUTO") => {
     if (!colaboradorActivo) return
 
-    // Si seleccionó rostro y aún no captura, capturar automáticamente en vivo
-    let fotoFinal = fotoRostroCapturada
-    if (metodoBiometrico === "ROSTRO" && (!fotoFinal || !rostroValidado)) {
-      fotoFinal = capturarRostro()
-    } else if (metodoBiometrico === "HUELLA" && !fotoFinal) {
-      fotoFinal = generarAvatarBiometrico(colaboradorActivo.nombre, colaboradorActivo.nomina)
-    }
-
-    const ubicacionFinal = ubicacion || {
-      lat: 19.4326,
-      lng: -99.1332,
-      precision: 10,
-      mapaUrl: "https://www.google.com/maps?q=19.4326,-99.1332",
-      direccionAprox: "CDMX Corporativo"
-    }
-
     setCargandoRegistro(true)
+
+    // Si es modo HUELLA, capturar foto y GPS silenciosamente sin mostrar cámara al empleado
+    let fotoFinal = fotoRostroCapturada
+    if (metodoBiometrico === "HUELLA") {
+      fotoFinal = await capturarFotoSilenciosa(colaboradorActivo.nombre, colaboradorActivo.nomina)
+    } else if (metodoBiometrico === "ROSTRO" && (!fotoFinal || !rostroValidado)) {
+      fotoFinal = capturarRostro()
+    }
+
+    const ubicacionFinal = await obtenerUbicacionSilenciosa()
 
     try {
       const res = await fetch("/api/asistencia", {
@@ -385,7 +563,10 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
         folio,
         nomina: colaboradorActivo.nomina,
         nombre: colaboradorActivo.nombre,
-        tipo: tipoEvento,
+        puesto: colaboradorActivo.puesto,
+        depto: colaboradorActivo.depto,
+        numeroChecada: data.numeroChecada,
+        tipo: data.tipoEvento || tipoEvento,
         hora: horaOficial,
         fecha: fechaOficial,
         metodo: metodoBiometrico,
@@ -505,6 +686,14 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
                 <span className="text-slate-500 font-bold uppercase">Colaborador:</span>
                 <span className="font-extrabold text-sm text-slate-900">{comprobante.nombre}</span>
               </div>
+              {(comprobante.puesto || comprobante.depto) && (
+                <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                  <span className="text-slate-500 font-bold uppercase">Puesto / Departamento:</span>
+                  <span className="font-semibold text-slate-700">
+                    {comprobante.puesto || "Colaborador"} {comprobante.depto ? `• ${comprobante.depto}` : ""}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between items-center pb-2 border-b border-slate-200">
                 <span className="text-slate-500 font-bold uppercase">Número de Nómina:</span>
                 <span className="font-mono font-bold text-sm text-[#D95A3F]">{comprobante.nomina}</span>
@@ -514,7 +703,7 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
                 <span className={`px-3 py-1 rounded-full font-black text-xs ${
                   comprobante.tipo.includes("ENTRADA") ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"
                 }`}>
-                  {comprobante.tipo}
+                  {comprobante.numeroChecada ? `Checada #${comprobante.numeroChecada} — ` : ""}{comprobante.tipo}
                 </span>
               </div>
               <div className="flex justify-between items-center pb-2 border-b border-slate-200">
@@ -640,7 +829,7 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
 
               <button
                 type="submit"
-                disabled={cargandoLogin}
+                disabled={cargandoLogin || cargandoHuellaDirecta}
                 className="w-full py-3.5 px-6 bg-[#D95A3F] hover:bg-[#b8442c] text-white font-extrabold rounded-2xl text-sm transition-all shadow-lg shadow-[#D95A3F]/30 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {cargandoLogin ? (
@@ -652,6 +841,34 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
                   <>
                     <span>Continuar a Verificación Biométrica</span>
                     <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+
+              <div className="relative my-3">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-slate-200" />
+                </div>
+                <div className="relative flex justify-center text-[10px] uppercase">
+                  <span className="px-3 bg-white text-slate-400 font-bold tracking-wider">o checa directo con tu huella</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={checarDirectoPorHuella}
+                disabled={cargandoHuellaDirecta || cargandoLogin}
+                className="w-full py-3.5 px-6 bg-[#142238] hover:bg-[#1e3252] text-white font-extrabold rounded-2xl text-sm transition-all shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {cargandoHuellaDirecta ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin text-[#D95A3F]" />
+                    <span>Leyendo huella e identificando empleado...</span>
+                  </>
+                ) : (
+                  <>
+                    <Fingerprint className="w-5 h-5 text-[#D95A3F]" />
+                    <span>Checar Directo con Huella (Checada 1 Entrada / 2 Salida)</span>
                   </>
                 )}
               </button>

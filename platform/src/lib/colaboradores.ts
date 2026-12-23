@@ -14,6 +14,7 @@ export interface ColaboradorCredencial {
   jornada?: string
   genero: 'm' | 'f'
   huellaRegistrada: boolean
+  huellaId?: string
   rostroRegistrado: boolean
   estado?: string
 }
@@ -29,6 +30,7 @@ interface ColaboradorRow {
   jornada: string
   genero: 'm' | 'f'
   huella_registrada: boolean
+  huella_id?: string | null
   rostro_registrado: boolean
   estado: string
 }
@@ -45,6 +47,7 @@ function mapRow(row: ColaboradorRow): ColaboradorCredencial {
     jornada: row.jornada,
     genero: row.genero === 'f' ? 'f' : 'm',
     huellaRegistrada: row.huella_registrada,
+    huellaId: row.huella_id || undefined,
     rostroRegistrado: row.rostro_registrado,
     estado: row.estado,
   }
@@ -89,6 +92,7 @@ export async function agregarColaborador(datos: {
   pin?: string
   genero?: 'm' | 'f'
   huellaRegistrada?: boolean
+  huellaId?: string
 }): Promise<ColaboradorCredencial> {
   const lista = await obtenerColaboradores()
 
@@ -110,34 +114,51 @@ export async function agregarColaborador(datos: {
     jornada: datos.jornada || 'Diurna (8:00 - 17:00)',
     genero: datos.genero || 'm',
     huellaRegistrada: Boolean(datos.huellaRegistrada),
+    huellaId: datos.huellaId?.trim() || undefined,
     rostroRegistrado: true,
     estado: 'Activo',
   }
 
   if (isSupabaseConfigured()) {
-    const rows = await supabaseFetch<ColaboradorRow[]>(
-      'altus_colaboradores?on_conflict=nomina',
-      {
-        method: 'POST',
-        prefer: 'resolution=merge-duplicates,return=representation',
-        body: {
-          nomina: nuevo.nomina,
-          nombre: nuevo.nombre,
-          usuario: nuevo.usuario,
-          password: nuevo.password,
-          pin: nuevo.pin,
-          puesto: nuevo.puesto,
-          depto: nuevo.depto,
-          jornada: nuevo.jornada,
-          genero: nuevo.genero,
-          huella_registrada: nuevo.huellaRegistrada,
-          rostro_registrado: nuevo.rostroRegistrado,
-          estado: nuevo.estado,
-        },
+    const baseBody = {
+      nomina: nuevo.nomina,
+      nombre: nuevo.nombre,
+      usuario: nuevo.usuario,
+      password: nuevo.password,
+      pin: nuevo.pin,
+      puesto: nuevo.puesto,
+      depto: nuevo.depto,
+      jornada: nuevo.jornada,
+      genero: nuevo.genero,
+      huella_registrada: nuevo.huellaRegistrada,
+      rostro_registrado: nuevo.rostroRegistrado,
+      estado: nuevo.estado,
+    }
+
+    try {
+      const rows = await supabaseFetch<ColaboradorRow[]>(
+        'altus_colaboradores?on_conflict=nomina',
+        {
+          method: 'POST',
+          prefer: 'resolution=merge-duplicates,return=representation',
+          body: nuevo.huellaId ? { ...baseBody, huella_id: nuevo.huellaId } : baseBody,
+        }
+      )
+      if (rows[0]) {
+        return mapRow(rows[0])
       }
-    )
-    if (rows[0]) {
-      return mapRow(rows[0])
+    } catch {
+      const rows = await supabaseFetch<ColaboradorRow[]>(
+        'altus_colaboradores?on_conflict=nomina',
+        {
+          method: 'POST',
+          prefer: 'resolution=merge-duplicates,return=representation',
+          body: baseBody,
+        }
+      )
+      if (rows[0]) {
+        return { ...mapRow(rows[0]), huellaId: nuevo.huellaId }
+      }
     }
   }
 
@@ -181,4 +202,17 @@ export async function autenticarColaborador(
   })
 
   return encontrado || null
+}
+
+export async function buscarColaboradorPorHuella(
+  huellaId: string
+): Promise<ColaboradorCredencial | null> {
+  const idClean = (huellaId || '').trim()
+  if (!idClean) return null
+
+  const lista = await obtenerColaboradores()
+  const porId = lista.find((c) => c.huellaId && c.huellaId === idClean)
+  if (porId) return porId
+
+  return null
 }
