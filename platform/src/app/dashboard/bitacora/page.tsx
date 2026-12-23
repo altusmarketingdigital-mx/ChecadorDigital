@@ -44,6 +44,8 @@ export default function BitacoraRegistroPage() {
   const [empleadoSeleccionado, setEmpleadoSeleccionado] = useState<string>("TODOS")
   const [tipoFiltro, setTipoFiltro] = useState<string>("TODOS")
   const [busqueda, setBusqueda] = useState<string>("")
+  const [fechaDesde, setFechaDesde] = useState<string>("")
+  const [fechaHasta, setFechaHasta] = useState<string>("")
   const [cargando, setCargando] = useState<boolean>(true)
   const [fotoModal, setFotoModal] = useState<RegistroBitacora | null>(null)
 
@@ -89,6 +91,23 @@ export default function BitacoraRegistroPage() {
     cargarDatos()
   }, [cargarDatos])
 
+  // Normalizar fecha DD/MM/YYYY (o timestamp) a YYYY-MM-DD para comparar con <input type="date">
+  const obtenerFechaIso = (reg: RegistroBitacora): string => {
+    const match = String(reg.fecha || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+    if (match) {
+      const [, dd, mm, yyyy] = match
+      return `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`
+    }
+    if (reg.timestamp) {
+      const d = new Date(reg.timestamp)
+      const yyyy = d.getFullYear()
+      const mm = String(d.getMonth() + 1).padStart(2, "0")
+      const dd = String(d.getDate()).padStart(2, "0")
+      return `${yyyy}-${mm}-${dd}`
+    }
+    return ""
+  }
+
   const registrosFiltrados = registros.filter((reg) => {
     const coincideEmpleado =
       empleadoSeleccionado === "TODOS" ||
@@ -97,6 +116,10 @@ export default function BitacoraRegistroPage() {
     const coincideTipo =
       tipoFiltro === "TODOS" || reg.tipoRegistro.toUpperCase() === tipoFiltro
 
+    const fechaIso = obtenerFechaIso(reg)
+    const coincideDesde = !fechaDesde || (fechaIso && fechaIso >= fechaDesde)
+    const coincideHasta = !fechaHasta || (fechaIso && fechaIso <= fechaHasta)
+
     const q = busqueda.trim().toLowerCase()
     const coincideTexto =
       !q ||
@@ -104,7 +127,7 @@ export default function BitacoraRegistroPage() {
       reg.nomina.toLowerCase().includes(q) ||
       reg.fecha.toLowerCase().includes(q)
 
-    return coincideEmpleado && coincideTipo && coincideTexto
+    return coincideEmpleado && coincideTipo && coincideDesde && coincideHasta && coincideTexto
   })
 
   const exportarCsv = () => {
@@ -158,48 +181,88 @@ export default function BitacoraRegistroPage() {
       </div>
 
       {/* Barra de Filtros */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-1 md:grid-cols-3 gap-3">
-        {/* Selector de Empleado */}
-        <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <Users className="w-4 h-4 text-[#D95A3F] shrink-0" />
-          <select
-            value={empleadoSeleccionado}
-            onChange={(e) => setEmpleadoSeleccionado(e.target.value)}
-            className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-800 outline-none cursor-pointer"
-          >
-            <option value="TODOS">Todos los empleados ({registros.length})</option>
-            {empleados.map((emp) => (
-              <option key={emp.nomina} value={emp.nomina}>
-                {emp.nombre} ({emp.nomina})
-              </option>
-            ))}
-          </select>
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {/* Selector de Empleado */}
+          <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+            <Users className="w-4 h-4 text-[#D95A3F] shrink-0" />
+            <select
+              value={empleadoSeleccionado}
+              onChange={(e) => setEmpleadoSeleccionado(e.target.value)}
+              className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-800 outline-none cursor-pointer"
+            >
+              <option value="TODOS">Todos los empleados ({registros.length})</option>
+              {empleados.map((emp) => (
+                <option key={emp.nomina} value={emp.nomina}>
+                  {emp.nombre} ({emp.nomina})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Filtro de Tipo */}
+          <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+            <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+            <select
+              value={tipoFiltro}
+              onChange={(e) => setTipoFiltro(e.target.value)}
+              className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-800 outline-none cursor-pointer"
+            >
+              <option value="TODOS">Todos los eventos</option>
+              <option value="ENTRADA">Solo Entradas</option>
+              <option value="SALIDA">Solo Salidas</option>
+            </select>
+          </div>
+
+          {/* Buscador */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por nombre, nómina o fecha..."
+              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium outline-none focus:bg-white focus:border-[#D95A3F]"
+            />
+          </div>
         </div>
 
-        {/* Filtro de Tipo */}
-        <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-          <Filter className="w-4 h-4 text-slate-400 shrink-0" />
-          <select
-            value={tipoFiltro}
-            onChange={(e) => setTipoFiltro(e.target.value)}
-            className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-800 outline-none cursor-pointer"
-          >
-            <option value="TODOS">Todos los eventos</option>
-            <option value="ENTRADA">Solo Entradas</option>
-            <option value="SALIDA">Solo Salidas</option>
-          </select>
-        </div>
-
-        {/* Buscador */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre, nómina o fecha..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium outline-none focus:bg-white focus:border-[#D95A3F]"
-          />
+        {/* Filtro por Fecha (Desde / Hasta) */}
+        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
+            <Calendar className="w-4 h-4 text-[#D95A3F]" />
+            <span>Filtrar por fecha:</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-xs text-slate-500 font-semibold">Desde</label>
+            <input
+              type="date"
+              value={fechaDesde}
+              onChange={(e) => setFechaDesde(e.target.value)}
+              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-[#D95A3F]"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-xs text-slate-500 font-semibold">Hasta</label>
+            <input
+              type="date"
+              value={fechaHasta}
+              onChange={(e) => setFechaHasta(e.target.value)}
+              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-[#D95A3F]"
+            />
+          </div>
+          {(fechaDesde || fechaHasta) && (
+            <button
+              type="button"
+              onClick={() => {
+                setFechaDesde("")
+                setFechaHasta("")
+              }}
+              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors"
+            >
+              Limpiar fechas
+            </button>
+          )}
         </div>
       </div>
 
