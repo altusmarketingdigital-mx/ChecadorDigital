@@ -1,7 +1,7 @@
 "use client"
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect, useCallback } from "react"
 import Link from "next/link"
-import { Cpu, Plus, Wifi, WifiOff, Upload, CheckCircle2, AlertTriangle, X, RefreshCw, ArrowRight } from "lucide-react"
+import { Cpu, Plus, Wifi, WifiOff, Upload, CheckCircle2, AlertTriangle, X, RefreshCw, ArrowRight, Usb, Fingerprint } from "lucide-react"
 
 interface DispositivoItem {
   id: number
@@ -20,7 +20,129 @@ export default function DispositivosPage() {
   const [modalNuevo, setModalNuevo] = useState(false)
   const [notificacion, setNotificacion] = useState<string | null>(null)
   const [cargandoSync, setCargandoSync] = useState<number | null>(null)
+  const [biometriaSistemaActiva, setBiometriaSistemaActiva] = useState<boolean | null>(null)
+  const [soportaWebUSB, setSoportaWebUSB] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const sincronizarDispositivosUSB = useCallback(async () => {
+    if (typeof navigator === "undefined" || !("usb" in navigator)) return
+    try {
+      const usbApi = (navigator as unknown as { usb: { getDevices: () => Promise<any[]> } }).usb
+      const usbDevices = await usbApi.getDevices()
+      if (!Array.isArray(usbDevices) || usbDevices.length === 0) return
+
+      setDispositivos((prev) => {
+        const nuevos = [...prev]
+        for (const dev of usbDevices) {
+          const vid = Number(dev.vendorId || 0).toString(16).padStart(4, "0").toUpperCase()
+          const pid = Number(dev.productId || 0).toString(16).padStart(4, "0").toUpperCase()
+          const serieUsb = `USB-${vid}:${pid}`
+          if (!nuevos.some((d) => d.serie === serieUsb)) {
+            nuevos.push({
+              id: nuevos.length + 1,
+              nombre: dev.productName || "Lector Biométrico USB",
+              modelo: dev.manufacturerName || "USB Plug & Play",
+              serie: serieUsb,
+              sucursal: "Este Equipo (USB)",
+              sincronizacion: "Conectado ahora",
+              protocolo: "WebUSB / Windows Hello",
+              estado: "ONLINE",
+            })
+          }
+        }
+        return nuevos
+      })
+    } catch {
+      // Ignorar si WebUSB no está permitido
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+
+    // 1. Detectar si el sistema operativo tiene lector biométrico activo (Windows Hello / WA28 / Touch ID)
+    if ("PublicKeyCredential" in window && typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function") {
+      PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+        .then((disponible) => {
+          setBiometriaSistemaActiva(disponible)
+          if (disponible) {
+            setDispositivos((prev) => {
+              if (prev.some((d) => d.serie === "LOCAL-BIOMETRIA")) return prev
+              return [
+                ...prev,
+                {
+                  id: prev.length + 1,
+                  nombre: "Lector Biométrico del Sistema (Windows Hello / Touch ID)",
+                  modelo: "Sensor Activo en este Equipo",
+                  serie: "LOCAL-BIOMETRIA",
+                  sucursal: "Este Equipo",
+                  sincronizacion: "Listo en tiempo real",
+                  protocolo: "WebAuthn Biométrico",
+                  estado: "ONLINE",
+                },
+              ]
+            })
+          }
+        })
+        .catch(() => setBiometriaSistemaActiva(false))
+    } else {
+      setBiometriaSistemaActiva(false)
+    }
+
+    // 2. Detectar lectores USB autorizados en Chrome/Edge y escuchar conexiones/desconexiones
+    if ("usb" in navigator) {
+      setSoportaWebUSB(true)
+      sincronizarDispositivosUSB()
+      const usbApi = (navigator as unknown as {
+        usb: { addEventListener?: (ev: string, fn: () => void) => void; removeEventListener?: (ev: string, fn: () => void) => void }
+      }).usb
+      usbApi.addEventListener?.("connect", sincronizarDispositivosUSB)
+      usbApi.addEventListener?.("disconnect", sincronizarDispositivosUSB)
+      return () => {
+        usbApi.removeEventListener?.("connect", sincronizarDispositivosUSB)
+        usbApi.removeEventListener?.("disconnect", sincronizarDispositivosUSB)
+      }
+    }
+  }, [sincronizarDispositivosUSB])
+
+  const detectarLectorUSB = async () => {
+    if (typeof navigator === "undefined" || !("usb" in navigator)) {
+      setNotificacion("Tu navegador actual no soporta WebUSB. Usa Google Chrome o Microsoft Edge en HTTPS.")
+      setTimeout(() => setNotificacion(null), 5000)
+      return
+    }
+    try {
+      const usbApi = (navigator as unknown as { usb: { requestDevice: (opts: { filters: unknown[] }) => Promise<any> } }).usb
+      const dev = await usbApi.requestDevice({ filters: [] })
+      if (dev) {
+        const vid = Number(dev.vendorId || 0).toString(16).padStart(4, "0").toUpperCase()
+        const pid = Number(dev.productId || 0).toString(16).padStart(4, "0").toUpperCase()
+        const serieUsb = `USB-${vid}:${pid}`
+        const nombreDev = dev.productName || "Lector USB Detectado"
+
+        setDispositivos((prev) => {
+          if (prev.some((d) => d.serie === serieUsb)) return prev
+          return [
+            ...prev,
+            {
+              id: prev.length + 1,
+              nombre: nombreDev,
+              modelo: dev.manufacturerName || "Dispositivo USB",
+              serie: serieUsb,
+              sucursal: "Este Equipo (USB)",
+              sincronizacion: "Detectado justo ahora",
+              protocolo: "WebUSB / Windows Hello",
+              estado: "ONLINE",
+            },
+          ]
+        })
+        setNotificacion(`Lector USB "${nombreDev}" (${serieUsb}) detectado y vinculado correctamente.`)
+        setTimeout(() => setNotificacion(null), 5000)
+      }
+    } catch {
+      // Usuario canceló el selector
+    }
+  }
 
   const [nuevoDisp, setNuevoDisp] = useState({
     nombre: "",
@@ -96,12 +218,43 @@ export default function DispositivosPage() {
           />
 
           <button 
+            onClick={detectarLectorUSB}
+            className="flex items-center px-4 py-2.5 bg-[#142238] text-white rounded-xl hover:bg-[#1e3252] text-sm font-bold shadow-sm transition-all shrink-0"
+          >
+            <Usb className="w-4 h-4 mr-2 text-[#D95A3F]" />
+            Detectar Lector USB
+          </button>
+
+          <button 
             onClick={() => setModalNuevo(true)}
             className="flex items-center px-4 py-2.5 bg-[#D95A3F] text-white rounded-xl hover:bg-[#C24C33] text-sm font-bold shadow-md shadow-[#D95A3F]/20 transition-all shrink-0"
           >
             <Plus className="w-4 h-4 mr-2" />
             Vincular Dispositivo
           </button>
+        </div>
+      </div>
+
+      {/* Estado de Detección Local (USB / Windows Hello / Touch ID) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${biometriaSistemaActiva ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+            <Fingerprint className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-xs font-extrabold text-slate-900 uppercase">
+              {biometriaSistemaActiva
+                ? "Sensor Biométrico del Equipo Activo (Windows Hello / Touch ID)"
+                : "Detector de Lectores USB del Equipo"}
+            </div>
+            <p className="text-xs text-slate-500">
+              {biometriaSistemaActiva
+                ? "El navegador detectó un lector biométrico listo (incluye lectores USB como WA28 configurados en Windows Hello)."
+                : soportaWebUSB
+                ? "Haz clic en 'Detectar Lector USB' para buscar un lector conectado a este equipo (en Windows 10/11 activa Windows Hello para usar el WA28)."
+                : "Usa Google Chrome o Microsoft Edge en HTTPS para detectar lectores USB."}
+            </p>
+          </div>
         </div>
       </div>
 
