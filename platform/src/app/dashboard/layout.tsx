@@ -22,7 +22,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   const menuItems = [
     { name: "Panel Principal", href: "/dashboard", icon: Home },
-    { name: "Portal Trabajador", href: "/dashboard/checador-colaborador", icon: Fingerprint },
+    { name: "Portal Trabajador", href: "/portalempleado", icon: Fingerprint },
     { name: "Empleados", href: "/dashboard/empleados", icon: Users },
     { name: "Kiosco Asistencia", href: "/dashboard/asistencia", icon: Clock },
     { name: "Jornadas y Horarios", href: "/dashboard/jornadas", icon: Settings2 },

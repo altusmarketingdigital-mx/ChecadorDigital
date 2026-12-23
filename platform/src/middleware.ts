@@ -8,6 +8,7 @@ export function middleware(request: NextRequest) {
   if (
     pathname.startsWith('/login') || 
     pathname.startsWith('/checador') ||
+    pathname.startsWith('/portalempleado') ||
     pathname.startsWith('/api/auth') || 
     pathname.startsWith('/api/colaborador') ||
     pathname.startsWith('/api/asistencia') ||
