@@ -88,6 +88,7 @@ export async function agregarColaborador(datos: {
   password?: string
   pin?: string
   genero?: 'm' | 'f'
+  huellaRegistrada?: boolean
 }): Promise<ColaboradorCredencial> {
   const lista = await obtenerColaboradores()
 
@@ -108,7 +109,7 @@ export async function agregarColaborador(datos: {
     depto: datos.depto.trim(),
     jornada: datos.jornada || 'Diurna (8:00 - 17:00)',
     genero: datos.genero || 'm',
-    huellaRegistrada: true,
+    huellaRegistrada: Boolean(datos.huellaRegistrada),
     rostroRegistrado: true,
     estado: 'Activo',
   }

@@ -9,7 +9,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { nombre, puesto, depto, jornada, password, pin, nomina } = body
+    const { nombre, puesto, depto, jornada, password, pin, nomina, huellaRegistrada } = body
 
     if (!nombre || !puesto) {
       return NextResponse.json(
@@ -25,7 +25,8 @@ export async function POST(request: Request) {
       depto: depto || "Tecnología",
       jornada: jornada || "Diurna (8:00 - 17:00)",
       password: password || pin || "1234",
-      pin: pin || password || "1234"
+      pin: pin || password || "1234",
+      huellaRegistrada: Boolean(huellaRegistrada),
     })
 
     return NextResponse.json({
