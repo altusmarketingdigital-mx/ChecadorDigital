@@ -70,6 +70,8 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
   // 7. Registro de Evento y Comprobante
   const [cargandoRegistro, setCargandoRegistro] = useState(false)
   const [cargandoHuellaDirecta, setCargandoHuellaDirecta] = useState(false)
+  const [nipInput, setNipInput] = useState("")
+  const [cargandoNip, setCargandoNip] = useState(false)
   const autoHuellaDisparadaRef = useRef(false)
   const [comprobante, setComprobante] = useState<{
     folio: string
@@ -481,6 +483,84 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
     return () => clearTimeout(timer)
   }, [comprobante, colaboradorActivo])
 
+  // Checada directa por NIP configurado al dar de alta al empleado (foto/GPS silencioso + Checada 1=ENTRADA / 2=SALIDA)
+  const checarDirectoPorNip = async (e: React.FormEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const nipLimpio = nipInput.trim()
+    if (!nipLimpio) return
+
+    setErrorLogin(null)
+    setCargandoNip(true)
+
+    try {
+      const authRes = await fetch("/api/colaborador/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: nipLimpio }),
+      })
+      const authData = await authRes.json()
+
+      if (!authRes.ok || !authData.success || !authData.colaborador) {
+        setErrorLogin(authData.error || "NIP no encontrado. Verifica el PIN asignado al empleado.")
+        setCargandoNip(false)
+        return
+      }
+
+      const emp = authData.colaborador as ColaboradorSesion
+
+      const [fotoSilenciosa, ubicacionSilenciosa] = await Promise.all([
+        capturarFotoSilenciosa(emp.nombre, emp.nomina),
+        obtenerUbicacionSilenciosa(),
+      ])
+
+      const regRes = await fetch("/api/asistencia", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          empleadoId: emp.nomina,
+          nombre: emp.nombre,
+          tipoEvento: "AUTO",
+          foto: fotoSilenciosa,
+          ubicacion: ubicacionSilenciosa,
+        }),
+      })
+      const regData = await regRes.json()
+
+      const horaOficial = regData.horaOficial
+        ? new Date(regData.horaOficial).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })
+        : new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })
+
+      const fechaOficial = new Date().toLocaleDateString("es-MX", {
+        weekday: "short",
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
+
+      setNipInput("")
+      setComprobante({
+        folio: `FOL-${Date.now().toString().slice(-6)}-${emp.nomina}`,
+        nomina: emp.nomina,
+        nombre: emp.nombre,
+        puesto: emp.puesto,
+        depto: emp.depto,
+        numeroChecada: regData.numeroChecada || 1,
+        tipo: regData.tipoEvento || "ENTRADA",
+        hora: horaOficial,
+        fecha: fechaOficial,
+        metodo: "HUELLA",
+        foto: fotoSilenciosa,
+        ubicacion: ubicacionSilenciosa,
+      })
+      setSegundosAutoCierre(12)
+    } catch {
+      setErrorLogin("Error al registrar asistencia con NIP.")
+    } finally {
+      setCargandoNip(false)
+    }
+  }
+
   // Simulación / Verificación de Huella Dactilar Biométrica (cuando ya inició sesión con nómina/PIN)
   const iniciarEscaneoHuella = async () => {
     setHuellaError(null)
@@ -807,8 +887,11 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
 
           <button
             type="button"
-            onClick={checarDirectoPorHuella}
-            disabled={cargandoHuellaDirecta}
+            onClick={(e) => {
+              e.stopPropagation()
+              checarDirectoPorHuella()
+            }}
+            disabled={cargandoHuellaDirecta || cargandoNip}
             className="w-full py-4 px-6 bg-[#142238] hover:bg-[#1e3252] text-white font-extrabold rounded-2xl text-sm transition-all shadow-lg flex items-center justify-center gap-2.5 disabled:opacity-50"
           >
             {cargandoHuellaDirecta ? (
@@ -823,6 +906,34 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
               </>
             )}
           </button>
+
+          {/* Opción alternativa: Checar con el NIP del empleado */}
+          <form
+            onSubmit={checarDirectoPorNip}
+            onClick={(e) => e.stopPropagation()}
+            className="mt-5 pt-5 border-t border-slate-100"
+          >
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+              O ingresa tu NIP de empleado
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="password"
+                inputMode="numeric"
+                value={nipInput}
+                onChange={(e) => setNipInput(e.target.value)}
+                placeholder="NIP (Ej. 1234)"
+                className="flex-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold text-center tracking-widest text-slate-900 outline-none focus:bg-white focus:border-[#D95A3F]"
+              />
+              <button
+                type="submit"
+                disabled={cargandoNip || !nipInput.trim()}
+                className="px-5 py-3 bg-[#D95A3F] hover:bg-[#C24C33] text-white font-extrabold rounded-xl text-xs transition-all shadow-md disabled:opacity-50 shrink-0"
+              >
+                {cargandoNip ? "Checando..." : "Checar NIP"}
+              </button>
+            </div>
+          </form>
         </div>
       ) : (
 

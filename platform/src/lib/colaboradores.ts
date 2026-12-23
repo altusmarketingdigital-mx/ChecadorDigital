@@ -216,3 +216,21 @@ export async function buscarColaboradorPorHuella(
 
   return null
 }
+
+export async function buscarColaboradorPorPin(
+  pinInput: string
+): Promise<{ colaborador: ColaboradorCredencial | null; duplicado?: boolean }> {
+  const pass = (pinInput || '').trim()
+  if (!pass) return { colaborador: null }
+
+  const lista = await obtenerColaboradores()
+  const coincidencias = lista.filter((c) => c.pin === pass || c.password === pass)
+
+  if (coincidencias.length === 1) {
+    return { colaborador: coincidencias[0] }
+  }
+  if (coincidencias.length > 1) {
+    return { colaborador: null, duplicado: true }
+  }
+  return { colaborador: null }
+}

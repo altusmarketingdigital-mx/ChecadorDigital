@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
-import { autenticarColaborador, buscarColaboradorPorHuella, obtenerColaboradores } from '@/lib/colaboradores'
+import { autenticarColaborador, buscarColaboradorPorHuella, buscarColaboradorPorPin, obtenerColaboradores } from '@/lib/colaboradores'
 import { generarAvatarBiometrico } from '@/lib/avatarHelper'
 
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { usuario, password, huellaId } = body
+    const { usuario, password, huellaId, pin } = body
 
     let colaborador = null
     if (huellaId) {
@@ -19,6 +19,18 @@ export async function POST(request: Request) {
           { status: 404 }
         )
       }
+    } else if (pin && !usuario) {
+      const resPin = await buscarColaboradorPorPin(pin)
+      if (resPin.duplicado) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Hay más de un empleado con ese mismo NIP. Asigna un NIP único a cada empleado en el Directorio.",
+          },
+          { status: 409 }
+        )
+      }
+      colaborador = resPin.colaborador
     } else {
       if (!usuario || !password) {
         return NextResponse.json(
