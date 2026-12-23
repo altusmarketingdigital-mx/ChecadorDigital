@@ -10,7 +10,7 @@ export async function GET() {
   return NextResponse.json({
     success: true,
     vapidPublicKey: VAPID_PUBLIC_KEY,
-    totalSuscripciones: obtenerTotalSuscripciones(),
+    totalSuscripciones: await obtenerTotalSuscripciones(),
   })
 }
 
@@ -25,23 +25,25 @@ export async function POST(request: Request) {
       )
     }
 
-    guardarSuscripcion(subscription)
+    const esNueva = await guardarSuscripcion(subscription)
 
-    // Enviar notificación de bienvenida y prueba para confirmar que el dispositivo recibe push cerrado
-    try {
-      await enviarPushATodos({
-        title: "🔔 ALTUS: Push en Segundo Plano Conectado",
-        body: "¡Listo! Recibirás notificaciones de cada entrada y salida incluso con la app cerrada.",
-        url: "/dashboard",
-      })
-    } catch (pushErr) {
-      console.log("No se pudo enviar push inicial de prueba:", pushErr)
+    // Enviar notificación de bienvenida solo la primera vez que se registra este dispositivo
+    if (esNueva) {
+      try {
+        await enviarPushATodos({
+          title: "🔔 ALTUS: Push en Segundo Plano Conectado",
+          body: "¡Listo! Recibirás notificaciones de asistencia y actualizaciones incluso con la app cerrada.",
+          url: "/dashboard",
+        })
+      } catch (pushErr) {
+        console.log("No se pudo enviar push inicial de prueba:", pushErr)
+      }
     }
 
     return NextResponse.json({
       success: true,
       mensaje: "Dispositivo suscrito exitosamente a notificaciones push en segundo plano.",
-      totalActivas: obtenerTotalSuscripciones(),
+      totalActivas: await obtenerTotalSuscripciones(),
     })
   } catch (error) {
     console.error("Error al procesar suscripción push:", error)

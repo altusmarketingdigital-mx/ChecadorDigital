@@ -1,4 +1,5 @@
 import webpush from "web-push"
+import { isSupabaseConfigured, supabaseFetch } from "./supabaseRest"
 
 // Claves VAPID oficiales para el estándar RFC 8292 / Apple APNs Web Push
 export const VAPID_PUBLIC_KEY =
@@ -12,7 +13,6 @@ export const VAPID_PRIVATE_KEY =
 export const VAPID_SUBJECT =
   process.env.VAPID_SUBJECT || "mailto:soporte@checadordigital.mx"
 
-// Configurar webpush globalmente
 try {
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
 } catch (e) {
@@ -35,7 +35,11 @@ export interface PushPayload {
   lng?: number
 }
 
-// Almacén en memoria global para suscripciones de administradores
+interface PushSubRow {
+  endpoint: string
+  subscription: webpush.PushSubscription
+}
+
 const globalStore = globalThis as unknown as {
   __altus_push_subscriptions__?: webpush.PushSubscription[]
 }
@@ -44,41 +48,76 @@ if (!globalStore.__altus_push_subscriptions__) {
   globalStore.__altus_push_subscriptions__ = []
 }
 
-export function guardarSuscripcion(sub: webpush.PushSubscription): boolean {
+async function obtenerSuscripciones(): Promise<webpush.PushSubscription[]> {
+  if (isSupabaseConfigured()) {
+    try {
+      const rows = await supabaseFetch<PushSubRow[]>(
+        "altus_push_subscriptions?select=endpoint,subscription"
+      )
+      return rows.map((r) => r.subscription).filter((s) => Boolean(s?.endpoint))
+    } catch (e) {
+      console.error("[Push] Error consultando suscripciones en Supabase:", e)
+    }
+  }
+  return globalStore.__altus_push_subscriptions__ || []
+}
+
+export async function guardarSuscripcion(sub: webpush.PushSubscription): Promise<boolean> {
   if (!globalStore.__altus_push_subscriptions__) {
     globalStore.__altus_push_subscriptions__ = []
   }
 
-  // Evitar duplicados por endpoint
-  const existe = globalStore.__altus_push_subscriptions__.some(
+  const yaEnMemoria = globalStore.__altus_push_subscriptions__.some(
     (s) => s.endpoint === sub.endpoint
   )
 
-  if (!existe) {
+  if (isSupabaseConfigured()) {
+    try {
+      const existentes = await supabaseFetch<PushSubRow[]>(
+        `altus_push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}&select=endpoint`
+      )
+      const esNueva = existentes.length === 0
+
+      await supabaseFetch("altus_push_subscriptions?on_conflict=endpoint", {
+        method: "POST",
+        prefer: "resolution=merge-duplicates",
+        body: {
+          endpoint: sub.endpoint,
+          subscription: sub,
+        },
+      })
+
+      if (!yaEnMemoria) {
+        globalStore.__altus_push_subscriptions__.push(sub)
+      }
+      return esNueva
+    } catch (e) {
+      console.error("[Push] Error guardando suscripción en Supabase:", e)
+    }
+  }
+
+  if (!yaEnMemoria) {
     globalStore.__altus_push_subscriptions__.push(sub)
-    console.log(
-      `[Push] Nueva suscripción guardada. Total activas: ${globalStore.__altus_push_subscriptions__.length}`
-    )
     return true
   }
 
   return false
 }
 
-export function obtenerTotalSuscripciones(): number {
-  return globalStore.__altus_push_subscriptions__?.length || 0
+export async function obtenerTotalSuscripciones(): Promise<number> {
+  const subs = await obtenerSuscripciones()
+  return subs.length
 }
 
 export async function enviarPushATodos(
   payload: PushPayload
 ): Promise<{ exitosos: number; fallidos: number; total: number }> {
-  const suscripciones = globalStore.__altus_push_subscriptions__ || []
+  const suscripciones = await obtenerSuscripciones()
   if (suscripciones.length === 0) {
-    console.log("[Push] No hay dispositivos administradores suscritos para push.")
+    console.log("[Push] No hay dispositivos suscritos para push.")
     return { exitosos: 0, fallidos: 0, total: 0 }
   }
 
-  // Aseguramos que la imagen solo viaje si es una URL corta (no base64 de 50KB para no superar el límite de 4KB de WebPush)
   const imagenUrl = payload.foto && payload.foto.startsWith("http") ? payload.foto : undefined
 
   const payloadString = JSON.stringify({
@@ -102,7 +141,7 @@ export async function enviarPushATodos(
   for (const sub of suscripciones) {
     try {
       await webpush.sendNotification(sub, payloadString, {
-        TTL: 60 * 60 * 24, // 24 horas de vigencia en los servidores de Apple/Google
+        TTL: 60 * 60 * 24,
         urgency: "high",
       })
       exitosos++
@@ -111,18 +150,25 @@ export async function enviarPushATodos(
       fallidos++
       const statusCode = (err as { statusCode?: number })?.statusCode
       console.log(`[Push] Error enviando a ${sub.endpoint.slice(0, 40)}... Status: ${statusCode}`)
-      
-      // Si el código es 410 (Gone) o 404 (Not Found), el usuario desinstaló la app o revocó permiso
-      if (statusCode !== 410 && statusCode !== 404) {
-        // Conservar si es un error temporal
+
+      if (statusCode === 410 || statusCode === 404) {
+        if (isSupabaseConfigured()) {
+          supabaseFetch(
+            `altus_push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}`,
+            { method: "DELETE" }
+          ).catch(() => {})
+        }
+      } else {
         suscripcionesValidas.push(sub)
       }
     }
   }
 
-  // Actualizar lista eliminando tokens muertos
   globalStore.__altus_push_subscriptions__ = suscripcionesValidas
 
-  console.log(`[Push] Envío finalizado. Éxito: ${exitosos}, Fallos: ${fallidos}`)
-  return { exitosos, fallidos, total: suscripciones.length }
+  return {
+    exitosos,
+    fallidos,
+    total: suscripciones.length,
+  }
 }

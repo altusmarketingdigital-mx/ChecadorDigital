@@ -3,7 +3,21 @@ import { useEffect, useState, useCallback, useRef } from "react"
 import { RefreshCw, X, Sparkles } from "lucide-react"
 
 const VERSION_STORAGE_KEY = "altus_installed_app_version"
-const CHECK_INTERVAL_MS = 5 * 60 * 1000 // Revisar cada 5 minutos
+const CHECK_INTERVAL_MS = 60 * 1000 // Revisar cada 60 segundos mientras la app está abierta
+const VAPID_PUBLIC_KEY =
+  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
+  "BE25dPXFzn5rbcCwKf-x3rbGj7IybFTD6OSM-X2br-58XRP5qPSSLBPNkqfOFT7YRNhsbQbtt55T8nDlpM0o3dM"
+
+function urlBase64ToUint8Array(base64String: string) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4)
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/")
+  const rawData = window.atob(base64)
+  const outputArray = new Uint8Array(rawData.length)
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i)
+  }
+  return outputArray
+}
 
 export function AppUpdateNotifier() {
   const [updateAvailable, setUpdateAvailable] = useState(false)
@@ -83,11 +97,34 @@ export function AppUpdateNotifier() {
     document.addEventListener("visibilitychange", onVisibility)
     window.addEventListener("focus", onVisibility)
 
-    // 3. Escuchar actualizaciones del Service Worker
+    // 3. Escuchar actualizaciones del Service Worker y asegurar suscripción Push en segundo plano
     let swMessageHandler: ((event: MessageEvent) => void) | null = null
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.getRegistration().then((reg) => {
+      navigator.serviceWorker.getRegistration().then(async (reg) => {
         if (!reg) return
+
+        // Si el usuario ya concedió permiso de notificaciones, asegurar suscripción Web Push para avisos con app cerrada
+        if ("Notification" in window && Notification.permission === "granted" && "PushManager" in window) {
+          try {
+            let sub = await reg.pushManager.getSubscription()
+            if (!sub) {
+              sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+              })
+            }
+            if (sub) {
+              fetch("/api/push/subscribe", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(sub),
+              }).catch(() => {})
+            }
+          } catch {
+            // Ignorar si PushManager no está disponible
+          }
+        }
+
         if (reg.waiting) {
           waitingWorkerRef.current = reg.waiting
           setUpdateAvailable(true)

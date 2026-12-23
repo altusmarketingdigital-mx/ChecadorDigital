@@ -58,7 +58,16 @@ CREATE INDEX IF NOT EXISTS idx_altus_notif_timestamp
 
 ALTER TABLE public.altus_notificaciones ENABLE ROW LEVEL SECURITY;
 
--- 4. INSERTAR LAS 3 CUENTAS DE ADMINISTRADOR COMPLETO (Ing. Castro, Melanie, Hugo)
+-- 4. TABLA DE SUSCRIPCIONES WEB PUSH (PARA NOTIFICACIONES CON APP CERRADA)
+CREATE TABLE IF NOT EXISTS public.altus_push_subscriptions (
+  endpoint TEXT PRIMARY KEY,
+  subscription JSONB NOT NULL,
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+ALTER TABLE public.altus_push_subscriptions ENABLE ROW LEVEL SECURITY;
+
+-- 5. INSERTAR LAS 3 CUENTAS DE ADMINISTRADOR COMPLETO (Ing. Castro, Melanie, Hugo)
 -- Hashes SHA-256 de:
 --   Castro2026!*  -> 934b1963c27f78602d93797a26546c49608d02581d4f6a468fb98df43547b437 (se calcula con pgcrypto abajo para exactitud)
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
