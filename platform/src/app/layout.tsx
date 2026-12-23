@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { InstallPromptIOS } from "@/components/InstallPromptIOS";
+import { AppUpdateNotifier } from "@/components/AppUpdateNotifier";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -55,6 +56,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-[#F8FAFC]">
         {children}
+        <AppUpdateNotifier />
         <InstallPromptIOS />
       </body>
     </html>

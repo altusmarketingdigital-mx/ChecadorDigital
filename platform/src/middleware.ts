@@ -12,6 +12,7 @@ export function middleware(request: NextRequest) {
     pathname.startsWith('/api/colaborador') ||
     pathname.startsWith('/api/asistencia') ||
     pathname.startsWith('/api/push') || 
+    pathname.startsWith('/api/version') ||
     pathname.startsWith('/setup-admin') ||
     pathname === '/logo-altus.jpg' ||
     pathname === '/favicon.ico' ||

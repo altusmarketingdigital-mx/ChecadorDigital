@@ -22,6 +22,8 @@ try {
 export interface PushPayload {
   title: string
   body: string
+  type?: string
+  tag?: string
   nomina?: string
   nombre?: string
   tipoRegistro?: string
@@ -82,6 +84,8 @@ export async function enviarPushATodos(
   const payloadString = JSON.stringify({
     title: payload.title || "ALTUS Checador",
     body: payload.body,
+    type: payload.type || "ASISTENCIA",
+    tag: payload.tag,
     nomina: payload.nomina,
     nombre: payload.nombre,
     tipoRegistro: payload.tipoRegistro,

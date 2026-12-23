@@ -1,5 +1,5 @@
 // Service Worker para ALTUS Checador Digital PWA (Optimizado para iOS y Android)
-const CACHE_NAME = 'altus-checador-v2';
+const CACHE_NAME = 'altus-checador-v3';
 
 self.addEventListener('install', (event) => {
   // Activar inmediatamente este nuevo Service Worker
@@ -7,7 +7,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  // Limpiar cachés anteriores corruptas o vacías
+  // Limpiar cachés anteriores y notificar a las apps instaladas que hay nueva versión
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
@@ -17,21 +17,31 @@ self.addEventListener('activate', (event) => {
           }
         })
       );
-    }).then(() => self.clients.claim())
+    }).then(() => self.clients.claim()).then(() => {
+      return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    }).then((windowClients) => {
+      windowClients.forEach((client) => {
+        client.postMessage({ type: 'SW_UPDATED', cacheName: CACHE_NAME });
+      });
+    })
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 // IMPORTANTE: NO interceptar 'fetch' con respondWith() si no hay estrategia offline estricta.
-// En iOS WebKit, devolver 'undefined' en catch() de respondWith provoca una pantalla blanca permanente (White Screen of Death).
-// Dejamos que el navegador maneje las peticiones de red a través de la pila nativa del sistema operativo:
+// En iOS WebKit, devolver 'undefined' en catch() de respondWith provoca una pantalla blanca permanente.
 self.addEventListener('fetch', (event) => {
-  // Pasar a la red nativa directamente
   return;
 });
 
 // Manejo de Notificaciones Push nativas en iOS y Android
 self.addEventListener('push', (event) => {
-  let data = { title: 'ALTUS Checador', body: 'Nuevo registro de asistencia' };
+  let data = { title: 'ALTUS Checador', body: 'Nuevo registro de asistencia', type: 'ASISTENCIA' };
   try {
     if (event.data) {
       data = event.data.json();
@@ -47,9 +57,12 @@ self.addEventListener('push', (event) => {
     icon: '/logo-altus.jpg',
     badge: '/logo-altus.jpg',
     image: data.image || undefined,
+    tag: data.tag || undefined,
+    renotify: Boolean(data.tag),
     vibrate: [200, 100, 200],
     data: {
-      url: data.mapaUrl || data.url || '/dashboard'
+      url: data.mapaUrl || data.url || '/dashboard',
+      type: data.type || 'ASISTENCIA'
     }
   };
 
@@ -60,10 +73,20 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const urlToOpen = event.notification.data?.url || '/dashboard';
+  const notifData = event.notification.data || {};
+  const urlToOpen = notifData.url || '/dashboard';
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      if (notifData.type === 'APP_UPDATE') {
+        if (windowClients.length > 0 && 'navigate' in windowClients[0]) {
+          return windowClients[0].navigate(urlToOpen).then((c) => c && c.focus());
+        }
+        if (clients.openWindow) {
+          return clients.openWindow(urlToOpen);
+        }
+      }
+
       for (let client of windowClients) {
         if (client.url.includes('/dashboard') && 'focus' in client) {
           return client.focus();
