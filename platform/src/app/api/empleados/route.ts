@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { obtenerColaboradores, agregarColaborador } from '@/lib/colaboradores'
 
 export async function GET() {
-  const lista = obtenerColaboradores()
+  const lista = await obtenerColaboradores()
   return NextResponse.json({ success: true, empleados: lista })
 }
 
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const nuevo = agregarColaborador({
+    const nuevo = await agregarColaborador({
       nomina,
       nombre,
       puesto,

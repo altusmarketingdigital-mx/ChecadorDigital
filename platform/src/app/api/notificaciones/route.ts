@@ -8,7 +8,7 @@ import {
 
 export async function GET() {
   try {
-    const notificaciones = obtenerNotificaciones()
+    const notificaciones = await obtenerNotificaciones()
     const totalNoLeidas = notificaciones.filter((n) => !n.leido).length
 
     return NextResponse.json({
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const nueva = agregarNotificacion({
+    const nueva = await agregarNotificacion({
       nomina: nomina || "SIN-NOMINA",
       nombre: nombre || "Empleado General",
       tipoRegistro,
@@ -65,12 +65,12 @@ export async function PATCH(request: Request) {
     const { accion } = body
 
     if (accion === "marcar_todas_leidas") {
-      marcarTodasComoLeidas()
+      await marcarTodasComoLeidas()
       return NextResponse.json({ success: true, mensaje: "Notificaciones marcadas como leídas" })
     }
 
     if (accion === "limpiar") {
-      limpiarNotificaciones()
+      await limpiarNotificaciones()
       return NextResponse.json({ success: true, mensaje: "Historial de notificaciones limpiado" })
     }
 

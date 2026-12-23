@@ -14,7 +14,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const colaborador = autenticarColaborador(usuario, password)
+    const colaborador = await autenticarColaborador(usuario, password)
 
     if (!colaborador) {
       return NextResponse.json(

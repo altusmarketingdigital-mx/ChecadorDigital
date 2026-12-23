@@ -101,7 +101,7 @@ export async function POST(request: Request) {
     let totalValidos = 0
     let totalDuplicados = 0
 
-    const colaboradores = obtenerColaboradores()
+    const colaboradores = await obtenerColaboradores()
     const fechaRecepcion = new Date()
 
     for (const ev of lineasAProcesar) {
@@ -148,7 +148,7 @@ export async function POST(request: Request) {
         // Generar notificación para el administrador si es entrada o salida
         if (ev.tipoEvento === "ENTRADA" || ev.tipoEvento === "SALIDA") {
           const partesFH = ev.fechaHora.split(' ')
-          agregarNotificacion({
+          await agregarNotificacion({
             nomina: `EMP-${numNormalizado}`,
             nombre: nombreAsignado,
             tipoRegistro: ev.tipoEvento,

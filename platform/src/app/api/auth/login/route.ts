@@ -9,7 +9,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Por favor ingresa correo/usuario y contraseña" }, { status: 400 })
     }
 
-    const admin = autenticarAdministrador(email, password)
+    const admin = await autenticarAdministrador(email, password)
     if (!admin) {
       return NextResponse.json(
         { success: false, error: "Credenciales de administrador inválidas" },

@@ -18,7 +18,8 @@ export async function POST(request: Request) {
 
     // Resolver nombre del empleado dinámicamente desde el catálogo real
     const nominaNormalizada = (empleadoId || "SIN-NOMINA").trim()
-    const colab = obtenerColaboradores().find(
+    const listaColabs = await obtenerColaboradores()
+    const colab = listaColabs.find(
       (c) =>
         c.nomina.toUpperCase() === nominaNormalizada.toUpperCase() ||
         c.nomina.replace(/[^0-9]/g, "") === nominaNormalizada.replace(/[^0-9]/g, "")
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
     })
     const fechaFormateada = fechaHoraEvento.toLocaleDateString('es-MX')
 
-    const notificacionCreada = agregarNotificacion({
+    const notificacionCreada = await agregarNotificacion({
       nomina: nominaNormalizada,
       nombre: nombreFinal,
       tipoRegistro: tipoEvento,

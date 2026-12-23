@@ -1,6 +1,6 @@
-import { generarAvatarBiometrico } from "./avatarHelper"
+import { generarAvatarBiometrico } from './avatarHelper'
+import { isSupabaseConfigured, supabaseFetch } from './supabaseRest'
 
-// Almacén en memoria global para Notificaciones de Asistencia en Tiempo Real
 export interface UbicacionRegistro {
   lat: number
   lng: number
@@ -13,19 +13,45 @@ export interface NotificacionAsistencia {
   id: string
   nomina: string
   nombre: string
-  tipoRegistro: "ENTRADA" | "SALIDA" | "INICIO_PAUSA" | "FIN_PAUSA" | string
+  tipoRegistro: 'ENTRADA' | 'SALIDA' | 'INICIO_PAUSA' | 'FIN_PAUSA' | string
   hora: string
   fecha: string
   timestamp: number
   leido: boolean
-  foto?: string // Fotografía capturada al momento del registro (Base64 JPEG o SVG autónomo)
-  ubicacion?: UbicacionRegistro // Geolocalización satelital (GPS + Google Maps)
+  foto?: string
+  ubicacion?: UbicacionRegistro
 }
 
-// Sistema restablecido: inicia sin notificaciones de prueba
+interface NotificacionRow {
+  id: string
+  nomina: string
+  nombre: string
+  tipo_registro: string
+  hora: string
+  fecha: string
+  timestamp: number
+  leido: boolean
+  foto?: string | null
+  ubicacion?: UbicacionRegistro | null
+}
+
+function mapRow(row: NotificacionRow): NotificacionAsistencia {
+  return {
+    id: row.id,
+    nomina: row.nomina,
+    nombre: row.nombre,
+    tipoRegistro: row.tipo_registro,
+    hora: row.hora,
+    fecha: row.fecha,
+    timestamp: Number(row.timestamp),
+    leido: row.leido,
+    foto: row.foto || undefined,
+    ubicacion: row.ubicacion || undefined,
+  }
+}
+
 const notificacionesIniciales: NotificacionAsistencia[] = []
 
-// Usamos globalThis para persistir entre recargas del runtime de Next.js en el servidor
 const globalStore = globalThis as unknown as {
   __altus_notificaciones__?: NotificacionAsistencia[]
 }
@@ -34,11 +60,21 @@ if (!globalStore.__altus_notificaciones__) {
   globalStore.__altus_notificaciones__ = notificacionesIniciales
 }
 
-export function obtenerNotificaciones(): NotificacionAsistencia[] {
+export async function obtenerNotificaciones(): Promise<NotificacionAsistencia[]> {
+  if (isSupabaseConfigured()) {
+    try {
+      const rows = await supabaseFetch<NotificacionRow[]>(
+        'altus_notificaciones?select=*&order=timestamp.desc&limit=100'
+      )
+      return rows.map(mapRow)
+    } catch (e) {
+      console.error('[Notificaciones] Error consultando Supabase:', e)
+    }
+  }
   return globalStore.__altus_notificaciones__ || []
 }
 
-export function agregarNotificacion(datos: {
+export async function agregarNotificacion(datos: {
   nomina: string
   nombre: string
   tipoRegistro: string
@@ -46,39 +82,64 @@ export function agregarNotificacion(datos: {
   fecha?: string
   foto?: string
   ubicacion?: UbicacionRegistro
-}): NotificacionAsistencia {
+}): Promise<NotificacionAsistencia> {
   const now = new Date()
   const horaFormateada =
     datos.hora ||
-    now.toLocaleTimeString("es-MX", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
+    now.toLocaleTimeString('es-MX', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
       hour12: true,
     })
-  const fechaFormateada = datos.fecha || now.toLocaleDateString("es-MX")
+  const fechaFormateada = datos.fecha || now.toLocaleDateString('es-MX')
 
   const nueva: NotificacionAsistencia = {
     id: `notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    nomina: datos.nomina || "EMP-000",
-    nombre: datos.nombre || "Empleado",
+    nomina: datos.nomina || 'EMP-000',
+    nombre: datos.nombre || 'Empleado',
     tipoRegistro: datos.tipoRegistro,
     hora: horaFormateada,
     fecha: fechaFormateada,
     timestamp: now.getTime(),
     leido: false,
     foto:
-      typeof datos.foto === "string" && datos.foto.trim().length > 20
+      typeof datos.foto === 'string' && datos.foto.trim().length > 20
         ? datos.foto
-        : generarAvatarBiometrico(datos.nombre || "Empleado", datos.nomina || "EMP-000"),
+        : generarAvatarBiometrico(datos.nombre || 'Empleado', datos.nomina || 'EMP-000'),
     ubicacion: datos.ubicacion,
+  }
+
+  if (isSupabaseConfigured()) {
+    try {
+      const rows = await supabaseFetch<NotificacionRow[]>('altus_notificaciones', {
+        method: 'POST',
+        prefer: 'return=representation',
+        body: {
+          id: nueva.id,
+          nomina: nueva.nomina,
+          nombre: nueva.nombre,
+          tipo_registro: nueva.tipoRegistro,
+          hora: nueva.hora,
+          fecha: nueva.fecha,
+          timestamp: nueva.timestamp,
+          leido: nueva.leido,
+          foto: nueva.foto || null,
+          ubicacion: nueva.ubicacion || null,
+        },
+      })
+      if (rows[0]) {
+        return mapRow(rows[0])
+      }
+    } catch (e) {
+      console.error('[Notificaciones] Error guardando en Supabase:', e)
+    }
   }
 
   if (!globalStore.__altus_notificaciones__) {
     globalStore.__altus_notificaciones__ = []
   }
 
-  // Insertar al inicio de la lista (más reciente primero) y limitar a las últimas 100
   globalStore.__altus_notificaciones__.unshift(nueva)
   if (globalStore.__altus_notificaciones__.length > 100) {
     globalStore.__altus_notificaciones__ = globalStore.__altus_notificaciones__.slice(0, 100)
@@ -87,7 +148,19 @@ export function agregarNotificacion(datos: {
   return nueva
 }
 
-export function marcarTodasComoLeidas(): void {
+export async function marcarTodasComoLeidas(): Promise<void> {
+  if (isSupabaseConfigured()) {
+    try {
+      await supabaseFetch('altus_notificaciones?leido=eq.false', {
+        method: 'PATCH',
+        body: { leido: true },
+      })
+      return
+    } catch (e) {
+      console.error('[Notificaciones] Error marcando leídas en Supabase:', e)
+    }
+  }
+
   if (globalStore.__altus_notificaciones__) {
     globalStore.__altus_notificaciones__.forEach((n) => {
       n.leido = true
@@ -95,7 +168,18 @@ export function marcarTodasComoLeidas(): void {
   }
 }
 
-export function limpiarNotificaciones(): void {
+export async function limpiarNotificaciones(): Promise<void> {
+  if (isSupabaseConfigured()) {
+    try {
+      await supabaseFetch('altus_notificaciones?id=neq.', {
+        method: 'DELETE',
+      })
+      return
+    } catch (e) {
+      console.error('[Notificaciones] Error limpiando en Supabase:', e)
+    }
+  }
+
   if (globalStore.__altus_notificaciones__) {
     globalStore.__altus_notificaciones__ = []
   }

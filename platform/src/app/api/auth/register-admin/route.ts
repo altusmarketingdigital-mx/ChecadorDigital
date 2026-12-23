@@ -10,7 +10,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Faltan campos obligatorios" }, { status: 400 })
     }
 
-    const admin = registrarAdministrador({
+    const admin = await registrarAdministrador({
       nombre: nombreCompleto || email,
       email,
       password,

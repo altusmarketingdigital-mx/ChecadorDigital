@@ -25,6 +25,7 @@ export async function POST(request: Request) {
     const eventosPendientes = [];
 
     // 3. Procesar cada huella capturada por el lector
+    const listaColabs = await obtenerColaboradores()
     for (const linea of lineas) {
       const [empleadoId, fechaHoraDispositivo, tipoEventoFisico] = linea.split('\t')
       const empIdTrim = (empleadoId || "").trim()
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
       const tipoEvento = tipoEventoFisico === '1' ? 'ENTRADA' : 'SALIDA'
 
       // Generar notificación para el administrador
-      const colab = obtenerColaboradores().find(
+      const colab = listaColabs.find(
         (c) =>
           c.nomina.toUpperCase() === `EMP-${empIdTrim.padStart(3, '0')}` ||
           c.nomina.replace(/[^0-9]/g, "") === empIdTrim.replace(/[^0-9]/g, "")
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
       const horaStr = fechaLector.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })
       const nominaStr = `EMP-${empIdTrim.padStart(3, '0')}`
 
-      agregarNotificacion({
+      await agregarNotificacion({
         nomina: nominaStr,
         nombre: nombreEmp,
         tipoRegistro: tipoEvento,

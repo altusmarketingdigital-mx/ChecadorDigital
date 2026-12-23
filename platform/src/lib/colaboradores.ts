@@ -1,5 +1,7 @@
 // Catálogo y Manejador de Autenticación de Colaboradores
-// Permite que el trabajador ingrese con usuario y contraseña o PIN asignado
+// Persiste en Supabase PostgreSQL cuando está configurado (con respaldo en memoria local)
+
+import { isSupabaseConfigured, supabaseFetch } from './supabaseRest'
 
 export interface ColaboradorCredencial {
   nomina: string
@@ -10,17 +12,47 @@ export interface ColaboradorCredencial {
   puesto: string
   depto: string
   jornada?: string
-  genero: "m" | "f"
+  genero: 'm' | 'f'
   huellaRegistrada: boolean
   rostroRegistrado: boolean
   estado?: string
 }
 
-export const CATALOGO_COLABORADORES_INICIAL: ColaboradorCredencial[] = []
+interface ColaboradorRow {
+  nomina: string
+  nombre: string
+  usuario: string
+  password: string
+  pin: string
+  puesto: string
+  depto: string
+  jornada: string
+  genero: 'm' | 'f'
+  huella_registrada: boolean
+  rostro_registrado: boolean
+  estado: string
+}
 
+function mapRow(row: ColaboradorRow): ColaboradorCredencial {
+  return {
+    nomina: row.nomina,
+    nombre: row.nombre,
+    usuario: row.usuario,
+    password: row.password,
+    pin: row.pin,
+    puesto: row.puesto,
+    depto: row.depto,
+    jornada: row.jornada,
+    genero: row.genero === 'f' ? 'f' : 'm',
+    huellaRegistrada: row.huella_registrada,
+    rostroRegistrado: row.rostro_registrado,
+    estado: row.estado,
+  }
+}
+
+export const CATALOGO_COLABORADORES_INICIAL: ColaboradorCredencial[] = []
 export const CATALOGO_COLABORADORES = CATALOGO_COLABORADORES_INICIAL
 
-// Usamos globalThis para persistencia entre requests en el runtime de Next.js
 const globalStore = globalThis as unknown as {
   __altus_colaboradores__?: ColaboradorCredencial[]
 }
@@ -29,14 +61,25 @@ if (!globalStore.__altus_colaboradores__) {
   globalStore.__altus_colaboradores__ = []
 }
 
-export function obtenerColaboradores(): ColaboradorCredencial[] {
+export async function obtenerColaboradores(): Promise<ColaboradorCredencial[]> {
+  if (isSupabaseConfigured()) {
+    try {
+      const rows = await supabaseFetch<ColaboradorRow[]>(
+        'altus_colaboradores?select=*&order=creado_en.asc'
+      )
+      return rows.map(mapRow)
+    } catch (e) {
+      console.error('[Colaboradores] Error consultando Supabase:', e)
+    }
+  }
+
   if (!globalStore.__altus_colaboradores__) {
     globalStore.__altus_colaboradores__ = []
   }
   return globalStore.__altus_colaboradores__
 }
 
-export function agregarColaborador(datos: {
+export async function agregarColaborador(datos: {
   nomina?: string
   nombre: string
   puesto: string
@@ -44,17 +87,16 @@ export function agregarColaborador(datos: {
   jornada?: string
   password?: string
   pin?: string
-  genero?: "m" | "f"
-}): ColaboradorCredencial {
-  const lista = obtenerColaboradores()
-  
-  // Generar nómina si no se especifica
-  let nominaFinal = (datos.nomina || "").trim().toUpperCase()
+  genero?: 'm' | 'f'
+}): Promise<ColaboradorCredencial> {
+  const lista = await obtenerColaboradores()
+
+  let nominaFinal = (datos.nomina || '').trim().toUpperCase()
   if (!nominaFinal) {
-    nominaFinal = `EMP-00${lista.length + 1}`
+    nominaFinal = `EMP-${String(lista.length + 1).padStart(3, '0')}`
   }
 
-  const passwordFinal = (datos.password || datos.pin || "1234").trim()
+  const passwordFinal = (datos.password || datos.pin || '1234').trim()
 
   const nuevo: ColaboradorCredencial = {
     nomina: nominaFinal,
@@ -64,45 +106,78 @@ export function agregarColaborador(datos: {
     pin: passwordFinal,
     puesto: datos.puesto.trim(),
     depto: datos.depto.trim(),
-    jornada: datos.jornada || "Diurna (8:00 - 17:00)",
-    genero: datos.genero || "m",
+    jornada: datos.jornada || 'Diurna (8:00 - 17:00)',
+    genero: datos.genero || 'm',
     huellaRegistrada: true,
     rostroRegistrado: true,
-    estado: "Activo"
+    estado: 'Activo',
   }
 
-  // Si ya existía con la misma nómina, actualizarlo
-  const idx = lista.findIndex(c => c.nomina.toUpperCase() === nominaFinal)
+  if (isSupabaseConfigured()) {
+    const rows = await supabaseFetch<ColaboradorRow[]>(
+      'altus_colaboradores?on_conflict=nomina',
+      {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates,return=representation',
+        body: {
+          nomina: nuevo.nomina,
+          nombre: nuevo.nombre,
+          usuario: nuevo.usuario,
+          password: nuevo.password,
+          pin: nuevo.pin,
+          puesto: nuevo.puesto,
+          depto: nuevo.depto,
+          jornada: nuevo.jornada,
+          genero: nuevo.genero,
+          huella_registrada: nuevo.huellaRegistrada,
+          rostro_registrado: nuevo.rostroRegistrado,
+          estado: nuevo.estado,
+        },
+      }
+    )
+    if (rows[0]) {
+      return mapRow(rows[0])
+    }
+  }
+
+  if (!globalStore.__altus_colaboradores__) {
+    globalStore.__altus_colaboradores__ = []
+  }
+  const idx = globalStore.__altus_colaboradores__.findIndex(
+    (c) => c.nomina.toUpperCase() === nominaFinal
+  )
   if (idx >= 0) {
-    lista[idx] = nuevo
+    globalStore.__altus_colaboradores__[idx] = nuevo
   } else {
-    lista.push(nuevo)
+    globalStore.__altus_colaboradores__.push(nuevo)
   }
 
   return nuevo
 }
 
-export function autenticarColaborador(usuarioONomina: string, passwordOPin: string): ColaboradorCredencial | null {
-  const query = (usuarioONomina || "").trim().toLowerCase()
-  const pass = (passwordOPin || "").trim()
+export async function autenticarColaborador(
+  usuarioONomina: string,
+  passwordOPin: string
+): Promise<ColaboradorCredencial | null> {
+  const query = (usuarioONomina || '').trim().toLowerCase()
+  const pass = (passwordOPin || '').trim()
 
   if (!query || !pass) return null
 
-  const lista = obtenerColaboradores()
+  const lista = await obtenerColaboradores()
 
-  // 1. Buscar en colaboradores registrados y validar contraseña/PIN exacto
   const encontrado = lista.find((colab) => {
+    const digitsColab = colab.nomina.toLowerCase().replace(/[^0-9]/g, '')
+    const digitsQuery = query.replace(/[^0-9]/g, '')
     const coincideUsuario =
       colab.nomina.toLowerCase() === query ||
       colab.usuario.toLowerCase() === query ||
-      colab.nomina.toLowerCase().replace(/[^0-9]/g, "") === query.replace(/[^0-9]/g, "")
+      colab.nombre.toLowerCase() === query ||
+      (digitsQuery.length > 0 && digitsColab === digitsQuery)
 
     const coincidePass = colab.password === pass || colab.pin === pass
-
     return coincideUsuario && coincidePass
   })
 
-  if (encontrado) return encontrado
-
-  return null
+  return encontrado || null
 }
