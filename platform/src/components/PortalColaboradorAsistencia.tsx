@@ -326,6 +326,18 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
     })
   }
 
+  // Convertir Base64URL (WebAuthn cred.id) a Uint8Array para allowCredentials
+  const base64urlToUint8Array = (base64url: string): Uint8Array => {
+    const padding = "=".repeat((4 - (base64url.length % 4)) % 4)
+    const base64 = (base64url + padding).replace(/-/g, "+").replace(/_/g, "/")
+    const raw = window.atob(base64)
+    const bytes = new Uint8Array(raw.length)
+    for (let i = 0; i < raw.length; i++) {
+      bytes[i] = raw.charCodeAt(i)
+    }
+    return bytes
+  }
+
   // Checada directa por lectura de huella (identifica empleado, toma foto/GPS silencioso y valida Checada 1=ENTRADA / 2=SALIDA)
   const checarDirectoPorHuella = async () => {
     setErrorLogin(null)
@@ -338,7 +350,28 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
         !("PublicKeyCredential" in window) ||
         !navigator.credentials?.get
       ) {
-        setErrorLogin("Tu navegador o conexión actual no soporta lectura biométrica directa. Ingresa con tu nómina y PIN.")
+        setErrorLogin("Tu navegador o conexión actual no soporta lectura biométrica directa.")
+        setCargandoHuellaDirecta(false)
+        return
+      }
+
+      // Obtener las huellas registradas para pasar allowCredentials al lector biométrico
+      let allowCredentials: PublicKeyCredentialDescriptor[] = []
+      try {
+        const listRes = await fetch("/api/colaborador/auth", { cache: "no-store" })
+        const listData = await listRes.json()
+        if (Array.isArray(listData.huellaIds) && listData.huellaIds.length > 0) {
+          allowCredentials = listData.huellaIds.map((id: string) => ({
+            type: "public-key" as const,
+            id: base64urlToUint8Array(id) as BufferSource,
+          }))
+        }
+      } catch {
+        // Si falla la consulta, continuar sin allowCredentials
+      }
+
+      if (allowCredentials.length === 0) {
+        setErrorLogin("No hay empleados con huella biométrica registrada todavía en el Directorio.")
         setCargandoHuellaDirecta(false)
         return
       }
@@ -349,6 +382,7 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
       const cred = await navigator.credentials.get({
         publicKey: {
           challenge,
+          allowCredentials,
           userVerification: "required",
           timeout: 25000,
         },

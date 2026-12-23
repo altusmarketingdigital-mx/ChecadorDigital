@@ -145,6 +145,7 @@ export default function EmpleadosPage() {
             pubKeyCredParams: [{ alg: -7, type: "public-key" }],
             authenticatorSelection: {
               authenticatorAttachment: "platform",
+              residentKey: "preferred",
               userVerification: "required",
             },
             timeout: 20000,

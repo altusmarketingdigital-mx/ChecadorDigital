@@ -69,7 +69,11 @@ export async function GET() {
     usuario: c.usuario,
     puesto: c.puesto,
     depto: c.depto,
+    huellaId: c.huellaId,
     foto: generarAvatarBiometrico(c.nombre, c.nomina, c.genero)
   }))
-  return NextResponse.json({ success: true, colaboradores: lista })
+  const huellaIds = colaboradores
+    .map((c) => c.huellaId)
+    .filter((id): id is string => Boolean(id && !id.startsWith("FP-")))
+  return NextResponse.json({ success: true, colaboradores: lista, huellaIds })
 }
