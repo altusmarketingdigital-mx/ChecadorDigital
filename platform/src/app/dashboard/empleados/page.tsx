@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react"
 import { 
   Plus, Upload, MoreHorizontal, Search, FileDown, X, Check, 
-  Lock, KeyRound, Eye, EyeOff, Sparkles, ShieldCheck, UserCheck, Fingerprint 
+  Lock, KeyRound, Eye, EyeOff, Sparkles, ShieldCheck, UserCheck, Fingerprint, Pencil 
 } from "lucide-react"
 
 interface EmpleadoItem {
@@ -14,12 +14,14 @@ interface EmpleadoItem {
   estado: string
   password?: string
   huellaRegistrada?: boolean
+  huellaId?: string
 }
 
 export default function EmpleadosPage() {
   const [empleados, setEmpleados] = useState<EmpleadoItem[]>([])
 
   const [mostrarModal, setMostrarModal] = useState(false)
+  const [editandoNomina, setEditandoNomina] = useState<string | null>(null)
   const [mostrarPasswordModal, setMostrarPasswordModal] = useState(false)
   const [filtroBusqueda, setFiltroBusqueda] = useState("")
   const [notificacion, setNotificacion] = useState<string | null>(null)
@@ -57,6 +59,7 @@ export default function EmpleadosPage() {
             estado: c.estado || "Activo",
             password: c.password || c.pin || "1234",
             huellaRegistrada: Boolean(c.huellaRegistrada),
+            huellaId: c.huellaId || undefined,
           }))
           setEmpleados(mapeados)
         }
@@ -68,6 +71,7 @@ export default function EmpleadosPage() {
   const abrirModalNuevo = () => {
     const siguienteNum = empleados.length + 1
     const sugerida = `EMP-${String(siguienteNum).padStart(3, "0")}`
+    setEditandoNomina(null)
     setNuevo({
       nomina: sugerida,
       nombre: "",
@@ -82,6 +86,26 @@ export default function EmpleadosPage() {
     setHuellaCapturada(false)
     setHuellaMetodo(null)
     setHuellaIdCapturada(null)
+    setMostrarModal(true)
+  }
+
+  // Abrir modal en modo edición con los datos actuales del empleado
+  const abrirModalEditar = (emp: EmpleadoItem) => {
+    setEditandoNomina(emp.id)
+    setNuevo({
+      nomina: emp.id,
+      nombre: emp.nombre,
+      puesto: emp.puesto,
+      depto: emp.depto,
+      jornada: emp.jornada,
+      password: emp.password || "1234",
+    })
+    setMostrarPasswordModal(false)
+    setEscaneandoHuella(false)
+    setProgresoHuella(emp.huellaRegistrada ? 100 : 0)
+    setHuellaCapturada(Boolean(emp.huellaRegistrada))
+    setHuellaMetodo(emp.huellaId ? `Huella (${emp.huellaId.slice(0, 10)}...)` : emp.huellaRegistrada ? "Registrada" : null)
+    setHuellaIdCapturada(emp.huellaId || null)
     setMostrarModal(true)
   }
 
@@ -182,6 +206,7 @@ export default function EmpleadosPage() {
       estado: "Activo",
       password: passwordFinal,
       huellaRegistrada: huellaCapturada,
+      huellaId: huellaIdCapturada || undefined,
     }
 
     // Guardar en el backend para que quede habilitado de inmediato en /checador
@@ -294,8 +319,14 @@ export default function EmpleadosPage() {
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center mb-5 pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-xl font-extrabold text-slate-900">Registrar Nuevo Empleado</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Asigna sus datos laborales y su contraseña de acceso al checador.</p>
+                <h3 className="text-xl font-extrabold text-slate-900">
+                  {editandoNomina ? "Editar Información del Empleado" : "Registrar Nuevo Empleado"}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {editandoNomina
+                    ? "Actualiza los datos laborales, contraseña o huella biométrica del colaborador."
+                    : "Asigna sus datos laborales y su contraseña de acceso al checador."}
+                </p>
               </div>
               <button 
                 onClick={() => setMostrarModal(false)} 
@@ -315,10 +346,15 @@ export default function EmpleadosPage() {
                 <input 
                   type="text" 
                   required
+                  readOnly={Boolean(editandoNomina)}
                   placeholder="Ej. EMP-003 o 1042"
                   value={nuevo.nomina}
                   onChange={(e) => setNuevo({ ...nuevo, nomina: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 outline-none focus:bg-white focus:border-[#D95A3F] focus:ring-2 focus:ring-[#D95A3F]/10 transition-all"
+                  className={`w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 outline-none transition-all ${
+                    editandoNomina
+                      ? "bg-slate-100 text-slate-500 cursor-not-allowed"
+                      : "bg-slate-50 focus:bg-white focus:border-[#D95A3F] focus:ring-2 focus:ring-[#D95A3F]/10"
+                  }`}
                 />
               </div>
 
@@ -488,7 +524,7 @@ export default function EmpleadosPage() {
                   type="submit"
                   className="flex-1 py-2.5 bg-[#D95A3F] hover:bg-[#b8442c] text-white rounded-xl text-xs font-extrabold shadow-md shadow-[#D95A3F]/20 transition-all"
                 >
-                  Guardar Empleado
+                  {editandoNomina ? "Guardar Cambios" : "Guardar Empleado"}
                 </button>
               </div>
             </form>
@@ -600,13 +636,24 @@ export default function EmpleadosPage() {
                         </span>
                       </td>
                       <td className="p-4 text-center">
-                        <button 
-                          onClick={() => alert(`Colaborador: ${emp.nombre}\nNómina: ${emp.id}\nContraseña/PIN de Checador: ${pinActual}\n\nCon estos datos el colaborador ingresa en /checador`)} 
-                          className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
-                          title="Ver detalles"
-                        >
-                          <MoreHorizontal className="w-5 h-5" />
-                        </button>
+                        <div className="inline-flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => abrirModalEditar(emp)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-[#142238] text-slate-700 hover:text-white text-xs font-bold transition-colors"
+                            title="Editar información del empleado"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Editar</span>
+                          </button>
+                          <button 
+                            onClick={() => alert(`Colaborador: ${emp.nombre}\nNómina: ${emp.id}\nContraseña/PIN de Checador: ${pinActual}`)} 
+                            className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
+                            title="Ver detalles"
+                          >
+                            <MoreHorizontal className="w-5 h-5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )
