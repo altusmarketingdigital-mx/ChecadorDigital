@@ -70,6 +70,7 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
   // 7. Registro de Evento y Comprobante
   const [cargandoRegistro, setCargandoRegistro] = useState(false)
   const [cargandoHuellaDirecta, setCargandoHuellaDirecta] = useState(false)
+  const autoHuellaDisparadaRef = useRef(false)
   const [comprobante, setComprobante] = useState<{
     folio: string
     nomina: string
@@ -421,12 +422,30 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
         ubicacion: ubicacionSilenciosa,
       })
       setSegundosAutoCierre(12)
-    } catch {
-      setErrorLogin("No se pudo leer la huella o no hay huellas enroladas en este dispositivo.")
+    } catch (err: unknown) {
+      const errName = (err as { name?: string })?.name || ""
+      if (errName !== "NotAllowedError") {
+        setErrorLogin("No se pudo leer la huella o no hay huellas enroladas en este dispositivo.")
+      }
     } finally {
       setCargandoHuellaDirecta(false)
     }
   }
+
+  // Disparar lectura de huella automáticamente sin hacer clic (cuando el navegador lo permite)
+  useEffect(() => {
+    if (comprobante || colaboradorActivo) {
+      autoHuellaDisparadaRef.current = false
+      return
+    }
+    if (autoHuellaDisparadaRef.current) return
+    autoHuellaDisparadaRef.current = true
+
+    const timer = setTimeout(() => {
+      checarDirectoPorHuella()
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [comprobante, colaboradorActivo])
 
   // Simulación / Verificación de Huella Dactilar Biométrica (cuando ya inició sesión con nómina/PIN)
   const iniciarEscaneoHuella = async () => {
@@ -621,7 +640,7 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
-              Acceso seguro con usuario y contraseña • Verificación biométrica por rostro o huella
+              Checador Biométrico por Huella • Registro Automático de Entrada y Salida
             </p>
           </div>
         </div>
@@ -726,7 +745,12 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
         /* =========================================================================
             PANTALLA 2: SOLO REGISTRO DIRECTO CON HUELLA DACTILAR
         ========================================================================= */
-        <div className="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center">
+        <div
+          onClick={() => {
+            if (!cargandoHuellaDirecta) checarDirectoPorHuella()
+          }}
+          className="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center cursor-pointer"
+        >
           <div className="w-20 h-20 mx-auto rounded-3xl bg-[#142238] text-[#D95A3F] flex items-center justify-center shadow-lg mb-5">
             <Fingerprint className={`w-11 h-11 ${cargandoHuellaDirecta ? "animate-pulse" : ""}`} />
           </div>
@@ -735,7 +759,9 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
             Registro Directo con Huella
           </h3>
           <p className="text-xs text-slate-500 mt-1.5 mb-6">
-            Coloca tu huella para identificar tus datos y registrar tu checada automáticamente.
+            {cargandoHuellaDirecta
+              ? "Lector activo: coloca tu huella ahora para registrar tu checada..."
+              : "Lector listo. Coloca tu huella (o toca aquí si tu navegador lo solicita)."}
           </p>
 
           {errorLogin && (
