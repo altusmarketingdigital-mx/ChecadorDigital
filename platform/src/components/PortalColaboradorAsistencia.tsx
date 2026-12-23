@@ -72,7 +72,6 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
   const [cargandoHuellaDirecta, setCargandoHuellaDirecta] = useState(false)
   const [nipInput, setNipInput] = useState("")
   const [cargandoNip, setCargandoNip] = useState(false)
-  const autoHuellaDisparadaRef = useRef(false)
   const [comprobante, setComprobante] = useState<{
     folio: string
     nomina: string
@@ -468,21 +467,6 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
     }
   }
 
-  // Disparar lectura de huella automáticamente sin hacer clic (cuando el navegador lo permite)
-  useEffect(() => {
-    if (comprobante || colaboradorActivo) {
-      autoHuellaDisparadaRef.current = false
-      return
-    }
-    if (autoHuellaDisparadaRef.current) return
-    autoHuellaDisparadaRef.current = true
-
-    const timer = setTimeout(() => {
-      checarDirectoPorHuella()
-    }, 450)
-    return () => clearTimeout(timer)
-  }, [comprobante, colaboradorActivo])
-
   // Checada directa por NIP configurado al dar de alta al empleado (foto/GPS silencioso + Checada 1=ENTRADA / 2=SALIDA)
   const checarDirectoPorNip = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -859,12 +843,7 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
         /* =========================================================================
             PANTALLA 2: SOLO REGISTRO DIRECTO CON HUELLA DACTILAR
         ========================================================================= */
-        <div
-          onClick={() => {
-            if (!cargandoHuellaDirecta) checarDirectoPorHuella()
-          }}
-          className="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center cursor-pointer"
-        >
+        <div className="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center">
           <div className="w-20 h-20 mx-auto rounded-3xl bg-[#142238] text-[#D95A3F] flex items-center justify-center shadow-lg mb-5">
             <Fingerprint className={`w-11 h-11 ${cargandoHuellaDirecta ? "animate-pulse" : ""}`} />
           </div>
@@ -875,7 +854,7 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
           <p className="text-xs text-slate-500 mt-1.5 mb-6">
             {cargandoHuellaDirecta
               ? "Lector activo: coloca tu huella ahora para registrar tu checada..."
-              : "Lector listo. Coloca tu huella (o toca aquí si tu navegador lo solicita)."}
+              : "Presiona el botón para checar con huella o ingresa tu NIP de empleado."}
           </p>
 
           {errorLogin && (
