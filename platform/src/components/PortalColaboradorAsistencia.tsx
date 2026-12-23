@@ -661,27 +661,9 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 my-6 items-center">
-            {/* Foto o Credencial */}
-            <div className="flex flex-col items-center justify-center">
-              <div className="w-36 h-36 rounded-2xl overflow-hidden border-4 border-emerald-500 shadow-xl bg-slate-950 relative">
-                <img 
-                  src={comprobante.foto} 
-                  alt={comprobante.nombre}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute bottom-0 inset-x-0 bg-black/75 text-[9px] font-mono text-center text-white py-0.5">
-                  {comprobante.metodo === "ROSTRO" ? "ROSTRO VALIDADO" : "HUELLA VALIDADA"}
-                </div>
-              </div>
-              <span className="text-[11px] text-slate-500 font-bold mt-2 flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Auditoría LFT Aprobada</span>
-              </span>
-            </div>
-
-            {/* Datos del Registro */}
-            <div className="md:col-span-2 space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-200 text-xs">
+          <div className="my-6">
+            {/* Datos del Registro (sin mostrar foto ni coordenadas al empleado) */}
+            <div className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-200 text-xs">
               <div className="flex justify-between items-center pb-2 border-b border-slate-200">
                 <span className="text-slate-500 font-bold uppercase">Colaborador:</span>
                 <span className="font-extrabold text-sm text-slate-900">{comprobante.nombre}</span>
@@ -714,24 +696,6 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
                 <span className="text-slate-500 font-bold uppercase">Fecha de Registro:</span>
                 <span className="font-bold text-slate-700">{comprobante.fecha}</span>
               </div>
-
-              {comprobante.ubicacion && (
-                <div className="pt-2 flex items-center justify-between">
-                  <span className="text-slate-500 font-bold uppercase flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-sky-600" />
-                    <span>Ubicación Satelital:</span>
-                  </span>
-                  <a
-                    href={comprobante.ubicacion.mapaUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg text-[11px] transition-colors shadow-sm"
-                  >
-                    <span>Ver en Google Maps</span>
-                    <ExternalLink className="w-2.5 h-2.5" />
-                  </a>
-                </div>
-              )}
             </div>
           </div>
 
@@ -739,7 +703,7 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
           <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-xl flex items-center justify-between text-xs text-emerald-900 mb-6">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-              <span><strong>Notificación en Tiempo Real enviada:</strong> La alerta con tu fotografía y ubicación satelital ya fue recibida por el Administrador.</span>
+              <span><strong>Registro validado:</strong> Tu asistencia quedó registrada correctamente.</span>
             </div>
           </div>
 
@@ -760,166 +724,45 @@ export function PortalColaboradorAsistencia({ modoKiosco = false }: PortalColabo
       ) : !colaboradorActivo ? (
         
         /* =========================================================================
-            PANTALLA 2: FORMULARIO DE ACCESO (USUARIO Y CONTRASEÑA / PIN)
+            PANTALLA 2: SOLO REGISTRO DIRECTO CON HUELLA DACTILAR
         ========================================================================= */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Columna Izquierda: Formulario de Login del Trabajador */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-8">
-            <div className="mb-6">
-              <span className="text-[10px] font-black uppercase tracking-wider text-[#D95A3F] bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">
-                Paso 1 de 2: Identificación
-              </span>
-              <h3 className="text-2xl font-black text-slate-900 mt-2">
-                Ingresa con tu Cuenta de Colaborador
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Escribe tu número de nómina y tu contraseña o PIN de acceso para activar la verificación biométrica.
-              </p>
-            </div>
+        <div className="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center">
+          <div className="w-20 h-20 mx-auto rounded-3xl bg-[#142238] text-[#D95A3F] flex items-center justify-center shadow-lg mb-5">
+            <Fingerprint className={`w-11 h-11 ${cargandoHuellaDirecta ? "animate-pulse" : ""}`} />
+          </div>
 
-            {errorLogin && (
-              <div className="p-3.5 mb-5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl flex items-center gap-2.5 text-xs font-semibold animate-in fade-in duration-200">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{errorLogin}</span>
-              </div>
+          <h3 className="text-2xl font-black text-slate-900">
+            Registro Directo con Huella
+          </h3>
+          <p className="text-xs text-slate-500 mt-1.5 mb-6">
+            Coloca tu huella para identificar tus datos y registrar tu checada automáticamente.
+          </p>
+
+          {errorLogin && (
+            <div className="p-3.5 mb-5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl flex items-center gap-2.5 text-xs font-semibold text-left">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{errorLogin}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={checarDirectoPorHuella}
+            disabled={cargandoHuellaDirecta}
+            className="w-full py-4 px-6 bg-[#142238] hover:bg-[#1e3252] text-white font-extrabold rounded-2xl text-sm transition-all shadow-lg flex items-center justify-center gap-2.5 disabled:opacity-50"
+          >
+            {cargandoHuellaDirecta ? (
+              <>
+                <RefreshCw className="w-5 h-5 animate-spin text-[#D95A3F]" />
+                <span>Leyendo huella...</span>
+              </>
+            ) : (
+              <>
+                <Fingerprint className="w-5 h-5 text-[#D95A3F]" />
+                <span>Checar Directo con Huella</span>
+              </>
             )}
-
-            <form onSubmit={handleLoginColaborador} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-[#D95A3F]" />
-                  <span>Número de Nómina o Usuario</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ej. EMP-001 o juan.perez"
-                  value={usuarioInput}
-                  onChange={(e) => setUsuarioInput(e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-[#D95A3F] focus:ring-4 focus:ring-[#D95A3F]/10 outline-none transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1 flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-[#D95A3F]" />
-                  <span>Contraseña o PIN de Seguridad</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type={mostrarPassword ? "text" : "password"}
-                    required
-                    placeholder="Contraseña o PIN (Ej. 1234)"
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-[#D95A3F] focus:ring-4 focus:ring-[#D95A3F]/10 outline-none transition-all pr-11"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setMostrarPassword(!mostrarPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
-                  >
-                    {mostrarPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                <span className="block text-[11px] text-slate-400 mt-1">
-                  * El PIN predeterminado para pruebas es <strong>1234</strong>
-                </span>
-              </div>
-
-              <button
-                type="submit"
-                disabled={cargandoLogin || cargandoHuellaDirecta}
-                className="w-full py-3.5 px-6 bg-[#D95A3F] hover:bg-[#b8442c] text-white font-extrabold rounded-2xl text-sm transition-all shadow-lg shadow-[#D95A3F]/30 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                {cargandoLogin ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Verificando credenciales...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Continuar a Verificación Biométrica</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-
-              <div className="relative my-3">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200" />
-                </div>
-                <div className="relative flex justify-center text-[10px] uppercase">
-                  <span className="px-3 bg-white text-slate-400 font-bold tracking-wider">o checa directo con tu huella</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={checarDirectoPorHuella}
-                disabled={cargandoHuellaDirecta || cargandoLogin}
-                className="w-full py-3.5 px-6 bg-[#142238] hover:bg-[#1e3252] text-white font-extrabold rounded-2xl text-sm transition-all shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                {cargandoHuellaDirecta ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin text-[#D95A3F]" />
-                    <span>Leyendo huella e identificando empleado...</span>
-                  </>
-                ) : (
-                  <>
-                    <Fingerprint className="w-5 h-5 text-[#D95A3F]" />
-                    <span>Checar Directo con Huella (Checada 1 Entrada / 2 Salida)</span>
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-
-          {/* Columna Derecha: Selector Rápido de Colaboradores Demo */}
-          <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-8 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <Sparkles className="w-4 h-4 text-[#D95A3F]" />
-                <h4 className="font-extrabold text-sm text-slate-900">
-                  Acceso Rápido para Demostración
-                </h4>
-              </div>
-              <p className="text-xs text-slate-500 mb-4">
-                Haz clic en cualquiera de estos colaboradores para autocompletar usuario y PIN (1234):
-              </p>
-
-              <div className="space-y-2">
-                {CATALOGO_COLABORADORES.map((colab) => (
-                  <button
-                    key={colab.nomina}
-                    type="button"
-                    onClick={() => seleccionarEmpleadoDemo(colab)}
-                    className="w-full p-2.5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-orange-50/50 hover:border-[#D95A3F]/50 transition-all flex items-center justify-between text-left group"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-[#142238] text-white flex items-center justify-center text-xs font-black shrink-0">
-                        {colab.nombre.split(" ").map(n => n[0]).slice(0, 2).join("")}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900 truncate group-hover:text-[#D95A3F]">
-                          {colab.nombre}
-                        </div>
-                        <div className="text-[10px] text-slate-500 font-mono">
-                          {colab.nomina} • {colab.puesto}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#D95A3F] shrink-0" />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-400 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Conforme al estándar NOM-037 y Artículo 68 de la Ley Federal del Trabajo.</span>
-            </div>
-          </div>
+          </button>
         </div>
       ) : (
 
