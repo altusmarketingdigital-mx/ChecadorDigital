@@ -159,8 +159,8 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="mt-6 text-center text-xs text-slate-400 font-mono">
-          admin@checadordigital.mx • Admin2026!*
+        <div className="mt-6 text-center text-xs text-slate-400">
+          Acceso exclusivo para administradores autorizados
         </div>
       </div>
     </div>
