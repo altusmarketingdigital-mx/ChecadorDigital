@@ -77,7 +77,8 @@ INSERT INTO public.altus_administradores (id, nombre, usuario, email, password_h
 VALUES
   ('admin-001', 'Ing. Castro', 'ing.castro', 'ing.castro@altus.mx', encode(digest('Castro2026!*', 'sha256'), 'hex'), 'SUPERADMIN', '["*"]'::jsonb, true),
   ('admin-002', 'Melanie', 'melanie', 'melanie@altus.mx', encode(digest('Melanie2026!*', 'sha256'), 'hex'), 'SUPERADMIN', '["*"]'::jsonb, true),
-  ('admin-003', 'Hugo', 'hugo', 'hugo@altus.mx', encode(digest('Hugo2026!*', 'sha256'), 'hex'), 'SUPERADMIN', '["*"]'::jsonb, true)
+  ('admin-003', 'Hugo', 'hugo', 'hugo@altus.mx', encode(digest('Hugo2026!*', 'sha256'), 'hex'), 'SUPERADMIN', '["*"]'::jsonb, true),
+  ('admin-004', 'Administrador General', 'admin', 'admin@checadordigital.mx', encode(digest('Admin2026!*', 'sha256'), 'hex'), 'SUPERADMIN', '["*"]'::jsonb, true)
 ON CONFLICT (email) DO UPDATE SET
   nombre = EXCLUDED.nombre,
   usuario = EXCLUDED.usuario,

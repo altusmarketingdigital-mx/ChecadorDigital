@@ -76,6 +76,17 @@ export const ADMINISTRADORES_INICIALES: AdminCuenta[] = [
     activo: true,
     creadoEn: '2026-12-05T09:00:00-06:00',
   },
+  {
+    id: 'admin-004',
+    nombre: 'Administrador General',
+    usuario: 'admin',
+    email: 'admin@checadordigital.mx',
+    passwordHash: hashPassword('Admin2026!*'),
+    rol: 'SUPERADMIN',
+    permisos: ['*'],
+    activo: true,
+    creadoEn: '2026-12-23T23:52:00-06:00',
+  },
 ]
 
 const globalStore = globalThis as unknown as {
